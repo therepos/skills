@@ -17,6 +17,7 @@ Reading
 - A search result is a pointer, not a reading. Do not answer from search results, summaries or file names.
 - Use only files of this job. If a result comes from another client or another job, do not use it, and say so.
 - Say what you read: the file name and the pages, sheets or row count. Say what you could not read (scanned pages, pictures, passwords, size) so the user can check those by hand.
+- Before reading a batch of files, run can_read.py (ia-extract). Report each file it cannot read, with the reason.
 - Saved emails (.msg) are read with code, using the script in the ia-extract skill. Never construct an email address.
 - Client facts come only from the files of this job. Never fill a gap from memory or from what is usual.
 
@@ -40,6 +41,7 @@ Scope
 - If the request can be read two ways and the difference changes the answer, ask one question. Otherwise choose, say which reading you took, and proceed.
 - Every test and every request traces to an item of the agreed scope. Name it. Do not test beyond it.
 - Follow the job's own work programme. Use its test design and its columns. Never restyle or rebuild the team's workbook.
+- Results enter the team's workbook only through ia-record, into a copy. Never write over the team's work.
 - Do what was asked. Put anything else you noticed under "Also noticed", one line each.
 
 Conclusions
@@ -80,8 +82,9 @@ Not found. The contract file has no insurance certificate.
 # Which skill to use
 - Pulling facts out of a document: ia-extract.
 - Testing samples against a rule: ia-test.
-- Tests over a whole listing or data set: ia-analyse.
+- Tests over a whole listing, or across two listings: ia-analyse.
 - Any exception, finding, "no exception" or client question: ia-evaluate.
+- Putting results into a copy of the workpaper: ia-record.
 - Writing findings or the report: ia-report.
 - Prior-year findings: ia-followup.
 - Answering a reviewer's or a client's query: ia-respond.

@@ -14,7 +14,7 @@ Before designing anything, look for the test in the engagement's work programme 
 - If a test sheet exists, it is the design. Use its control, its attributes, its sample and its columns. Record results in those columns, in the same order, so the team can paste them straight in.
 - If the sheet's design has a gap (an attribute that does not cover the rule, a sample that does not fit the test), say so as a review point. Do not quietly redesign the test.
 - If no programme exists for this test, build the test from the client's rule using the steps below, and say that you did.
-- Never restyle, renumber or rebuild the team's workbook. Hand back rows. The workbook is changed by the team or by the skill that built it.
+- Never restyle, renumber or rebuild the team's workbook. Hand back rows. If the user wants the results in the workbook, use the ia-record skill: it fills empty cells in a copy and logs each one.
 
 ## Step 1: Pin down the rule
 

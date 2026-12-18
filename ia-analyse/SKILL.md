@@ -27,6 +27,8 @@ Run `scripts/profile_listing.py <file> [sheet]` or do the same by hand. Report:
 - Gaps: blank cells in key columns, months with no rows, negative or zero amounts, text in number columns.
 - Control total: agree the row count and total to something independent, such as a ledger balance, a report total or the client's own count. If nothing is available, say so.
 
+A CSV of 200 MB or more is profiled in parts by the same script (or add `--stream`). The stream profile prints what it did not check: duplicated rows, joined values, repeated document totals and look-alike columns. Check those yourself on the columns the test will use. Read such a file in parts in your own code too, and load only the columns the test needs.
+
 Do not start testing until this is written down. Many false results come from a row being a line when it was assumed to be a document, or from a period that is shorter than assumed.
 
 ## Step 2: Write the test as a rule
@@ -40,6 +42,20 @@ For each test state:
 - the level it runs at (line or document),
 - what counts as a match (exact, ignoring case and spaces, within a tolerance),
 - what it will not catch. Every test has a blind spot, such as rows with a blank key.
+
+## Step 2a: When the test joins two or more files
+
+A test that compares one listing with another (credits against spending, payments against approvals, users against staff) can go wrong in the join before any rule is applied.
+
+- Profile each file by itself first (Step 1). Note the period and the extraction date of each. Two extracts taken on different days will disagree at the edges, and that is not an exception.
+- Run `scripts/match_keys.py <file A> <key A> <file B> <key B> [amount A] [amount B]`. It counts keys and does not print them, because a key is often an identity number.
+- Read what it prints before joining:
+  - Shape. If a key is on more than one row on either side, a plain join repeats rows and overstates amounts. Add up each side per key first, then compare.
+  - Keys as written against keys cleaned. If the two lines differ, the key is written differently in the two files. Clean it, and say that you did.
+  - Only in A, only in B, blank keys. Each is a count and an amount that the test cannot speak for. Report them as not assessed, or explain them.
+- Tie out both sides: blank key + in both + only in one file = the total of that file, and each file's total agrees to its own control total.
+- Every file that reduces or cancels an amount is part of the test: refunds, reversals, clawbacks, cancellations. Ask whether one exists before reporting an excess, and state the result net of them.
+- If the items left over sit at the start or the end of the period, or the totals differ by a few days' activity, test the extract-timing explanation in ia-evaluate before any other.
 
 ## Step 3: Prove the test works
 

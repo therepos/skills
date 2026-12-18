@@ -2,6 +2,14 @@
 
 Copy, fill in the square brackets, paste. Choose a named model in the chat before you paste. Do not use Auto.
 
+| Chat | Model to pick (as tested 18 December 2026) |
+|---|---|
+| IA Planner | GPT-6.2 Sol |
+| IA Analyst | GPT-6.2 Sol |
+| IA Reviewer | Opus 5.5, or whichever model the work under review did not use |
+
+The table in section 5 of the job's Rules is what counts. Once the planner is running, it names the agent and the model above every prompt it writes.
+
 ## Start a planner chat (IA Planner)
 
 ```
@@ -25,6 +33,24 @@ For every row state the source file and location.
 Your numbering prefix is [A1].
 End with: Verified, Not verified, and Log rows for any request, finding or action.
 Report in at most 10 lines: done, not done, what you could not read.
+```
+
+## Fill the workpaper (IA Analyst)
+
+After the results of a tab are settled. The chat needs the workbook's link, not Knowledge.
+
+```
+Workbook: [link]
+Put the results of [tab] into a copy of this workbook with the ia-record skill.
+Fill empty cells only. Do not write over anything the team has entered. Where your result differs from the team's, leave the cell and list the difference with tab and cell.
+Show me the check result before you apply. Then give me the filled copy and the fill log as download links.
+```
+
+## Check the files before work starts (IA Analyst)
+
+```
+Files: [links]
+Run the file check on these files. Do not read them yet. Give me the table as printed, then the files I must ask the team to provide again and why.
 ```
 
 ## Start a reviewer chat (IA Reviewer)
@@ -52,13 +78,23 @@ The original question or request was: [paste]
 ```
 Report from [Analyst 1]:
 [paste the report]
-Re-check anything that would become a finding or a request before accepting it. Then give me the rows for the State sheet.
+Log: [link]
+Re-check anything that would become a finding or a request before accepting it. Then add the rows to the Log and give me the updated Log to upload.
 ```
 
 ## Pick up after a break, in a new chat
 
 ```
 You are [name]. Read the Rules: [link]. Read the State sheet of the Log: [link]. Tell me in five lines what is done, what is open and what you will do next. Wait for my go-ahead.
+```
+
+## Coverage check before closing (IA Reviewer)
+
+```
+Log: [link]
+Workpapers: [links]
+For each row of the Files sheet, say which one applies: cited (name the tab and row, or the Log row), duplicate (of which file), another team's, not relevant to scope (why), or not read (why). Work 50 rows at a time, then the line "NEXT: [next rows]".
+End with "CHECK COMPLETE", the count of each, and the files in scope that nothing cites.
 ```
 
 ## Final check before anything is issued (IA Reviewer)

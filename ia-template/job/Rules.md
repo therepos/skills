@@ -42,22 +42,27 @@ Add to this list as decisions are made. Latest first.
 9. "Covered elsewhere" names the file and location, and someone opens it.
 10. Every piece of work ends with Verified and Not verified.
 11. Anything the team must act on names the file, tab and cell.
-12. Do not change the team's master files, the client's request list or another chat's output. Proposals go in your own output.
-13. Rows for the Log are added, never edited. Correct a row by adding a new one that refers to it.
+12. Do not change the team's master files, the client's request list or another chat's output. Proposals go in your own output. Results for a workpaper go into a copy, filled by the ia-record skill, with its fill log.
+13. Rows for the Log are added, never edited. Correct a row by adding a new one that refers to it. Only the planner writes the Log: it adds each chat's rows to a copy and the user uploads it.
 14. Use your own numbering prefix.
 15. Saved emails are read with code. Code output is shown as printed.
 16. Outputs for people are written neutrally and name no tools.
+17. A file that cannot be read (password, old format, scanned, damaged) is logged in the Files sheet with the reason. It is never answered from its name.
+18. Before the job closes, every file in the Files sheet is cited, a duplicate, another team's, not relevant or not read, and the counts add up.
 
 ## 5. Names and numbering
 
-| Chat | Agent | Block | Prefix |
-|---|---|---|---|
-| Planner | IA Planner | plan, decisions, re-checks | P |
-| Analyst 1 | IA Analyst | [tabs or tests] | A1 |
-| Analyst 2 | IA Analyst | [tabs or tests] | A2 |
-| Reviewer: [subject] | IA Reviewer | [one check] | R1 |
+| Chat | Agent | Model to pick in the chat | Block | Prefix |
+|---|---|---|---|---|
+| Planner | IA Planner | GPT-6.2 Sol | plan, decisions, re-checks | P |
+| Analyst 1 | IA Analyst | GPT-6.2 Sol | [tabs or tests] | A1 |
+| Analyst 2 | IA Analyst | GPT-6.2 Sol | [tabs or tests] | A2 |
+| Reviewer: [subject] | IA Reviewer | Opus 5.5 | [one check] | R1 |
 
-Analyst chats and reviewer chats run on different named models.
+Pick the named model in the chat before the first message. Never Auto. Change this table if the job uses other models, and keep three things true:
+- The planner, and any chat that runs a script, is on the model that runs scripts as shipped (GPT-6.2 Sol when tested on 18 December 2026).
+- A reviewer chat is on a different model from the chat whose work it checks.
+- A chat stays on one model from start to end. To change model, start a new chat.
 
 ## 6. Personal and sensitive data
 

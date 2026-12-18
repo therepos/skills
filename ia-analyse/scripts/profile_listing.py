@@ -2,7 +2,7 @@
 """Profile a listing before any audit test is run on it.
 
 Usage:
-    python profile_listing.py <file.csv|file.xlsx> [sheet name] [header row number]
+    python profile_listing.py <file.csv|file.xlsx> [sheet name] [header row number] [--stream]
 
 Prints: size, columns, blanks, date ranges, totals of amount columns,
 candidate key columns, a sample value per column, columns whose values are
@@ -10,6 +10,10 @@ two fields joined by a separator, amounts that are a document total repeated
 on every line, columns that look alike, fully duplicated rows and months with
 no rows.
 Reads everything as text first so nothing is silently converted.
+
+A CSV file of 200 MB or more, or any CSV with --stream, is read in parts so it
+fits in memory. The stream profile gives rows, columns, blanks, type, totals,
+date ranges, rows per month and distinct values. It says which checks it skipped.
 
 This file contains no backslash character. If a viewer shows one, the viewer
 added it: remove it before running.
@@ -114,12 +118,141 @@ def clean(c):
     return str(c).replace(chr(13), " ").replace(chr(10), " ")
 
 
+STREAM_BYTES = 200 * 1024 * 1024
+CHUNK_ROWS = 200000
+DISTINCT_CAP = 1000000
+
+
+def stream_profile(path, header_row=1):
+    """Profile a large CSV in parts. Same figures as the full profile for the checks it runs."""
+    import math
+    import os
+
+    h = max(int(header_row) - 1, 0)
+    reader = None
+    for enc in ("utf-8-sig", "cp1252", "latin-1"):
+        try:
+            pd.read_csv(path, header=h, dtype=str, encoding=enc, nrows=1000)
+            with open(path, encoding=enc) as fh:
+                for _line in fh:
+                    pass
+            reader = pd.read_csv(path, header=h, dtype=str, encoding=enc, chunksize=CHUNK_ROWS)
+            break
+        except UnicodeDecodeError:
+            continue
+    if reader is None:
+        raise SystemExit("Could not read the file with common encodings.")
+    cols = None
+    st = {}
+    n = 0
+    for chunk in reader:
+        chunk = chunk.dropna(how="all")
+        n += len(chunk)
+        if cols is None:
+            cols = list(chunk.columns)
+            for c in cols:
+                st[c] = dict(filled=0, num=0, sums=[], lo=None, hi=None, neg=0, zero=0, whole=True, dates=0,
+                             dlo=None, dhi=None, months={}, distinct=set(), capped=False, sample="", try_date=None)
+        for c in cols:
+            a = st[c]
+            s = chunk[c].astype("string").str.strip()
+            s = s.mask(s == "").dropna()
+            if not len(s):
+                continue
+            if not a["sample"]:
+                first = clean(s.iloc[0])
+                a["sample"] = first[:40] + ("..." if len(first) > 40 else "")
+            a["filled"] += len(s)
+            if not a["capped"]:
+                a["distinct"].update(s.unique().tolist())
+                if len(a["distinct"]) > DISTINCT_CAP:
+                    a["capped"] = True
+                    a["distinct"] = set()
+            nums = to_number(s)
+            good = nums.dropna()
+            a["num"] += len(good)
+            if len(good):
+                a["sums"].append(float(good.sum()))
+                a["lo"] = float(good.min()) if a["lo"] is None else min(a["lo"], float(good.min()))
+                a["hi"] = float(good.max()) if a["hi"] is None else max(a["hi"], float(good.max()))
+                a["neg"] += int((good < 0).sum())
+                a["zero"] += int((good == 0).sum())
+                if a["whole"] and not bool((good % 1 == 0).all()):
+                    a["whole"] = False
+            if a["try_date"] is None:
+                a["try_date"] = len(good) / len(s) < 0.5
+            if a["try_date"]:
+                dates = pd.to_datetime(s, errors="coerce", dayfirst=True).dropna()
+                a["dates"] += len(dates)
+                if len(dates):
+                    a["dlo"] = dates.min() if a["dlo"] is None else min(a["dlo"], dates.min())
+                    a["dhi"] = dates.max() if a["dhi"] is None else max(a["dhi"], dates.max())
+                    for per, v in dates.dt.to_period("M").value_counts().items():
+                        a["months"][per] = a["months"].get(per, 0) + int(v)
+                elif a["filled"] == len(s):
+                    a["try_date"] = False
+    if cols is None:
+        raise SystemExit("The file has no rows.")
+    print(f"File: {path}")
+    print(f"Size: {os.path.getsize(path) / 1024 / 1024:,.1f} MB. Read in parts of {CHUNK_ROWS:,} rows (stream profile).")
+    print(f"Rows (excluding header and fully blank rows): {n}")
+    print(f"Columns: {len(cols)}")
+    print()
+    print("Column | filled | blank | distinct | type guess | detail | sample value")
+    month_lines = []
+    for c in cols:
+        a = st[c]
+        filled = a["filled"]
+        distinct = f"more than {DISTINCT_CAP:,}" if a["capped"] else str(len(a["distinct"]))
+        kind, detail = "text", ""
+        if filled:
+            if a["num"] / filled >= 0.98:
+                kind = "number"
+                detail = (f"sum {math.fsum(a['sums']):,.2f}; min {a['lo']:,.2f}; max {a['hi']:,.2f}; "
+                          f"negative {a['neg']}; zero {a['zero']}")
+            elif a["dates"] / filled >= 0.98:
+                kind = "date"
+                detail = f"{a['dlo'].date()} to {a['dhi'].date()}"
+                month_lines.append((c, a["months"]))
+            elif a["num"] / filled >= 0.5:
+                kind = "mixed"
+                detail = f"{filled - a['num']} values are not numbers"
+            key_like = kind == "text" or (kind == "number" and a["whole"])
+            if key_like and not a["capped"] and len(a["distinct"]) == filled == n:
+                detail = (detail + "; " if detail else "") + "unique in every row (possible key)"
+            elif key_like and a["capped"] and filled == n:
+                detail = (detail + "; " if detail else "") + "may be a key: check it is unique with match_keys.py"
+        print(f"{clean(c)} | {filled} | {n - filled} | {distinct} | {kind} | {detail} | {a['sample']}")
+    for c, months in month_lines:
+        if len(months) < 2:
+            continue
+        keys = sorted(months)
+        full = pd.period_range(keys[0], keys[-1], freq="M")
+        missing = [str(p) for p in full if p not in months]
+        print()
+        print(f"Rows per month by '{clean(c)}': " + ", ".join(f"{p}: {months[p]}" for p in keys))
+        print("Months with no rows: " + (", ".join(missing) if missing else "none"))
+    print()
+    print("NOT CHECKED in a stream profile: fully duplicated rows, joined values, amounts repeated on every line of a")
+    print("document, and look-alike columns. Check each of these yourself on the columns the test will use, and say so.")
+    print("Note: dates were read day first. Check the range above looks right.")
+    print("Note: this profile describes the file. It does not prove the file is complete.")
+
+
 def main():
-    if len(sys.argv) < 2:
+    import os
+
+    args = [x for x in sys.argv[1:] if x != "--stream"]
+    stream = "--stream" in sys.argv[1:]
+    if len(args) < 1:
         raise SystemExit(__doc__)
-    path = sys.argv[1]
-    sheet = sys.argv[2] if len(sys.argv) > 2 and sys.argv[2] else None
-    header_row = sys.argv[3] if len(sys.argv) > 3 else 1
+    path = args[0]
+    sheet = args[1] if len(args) > 1 and args[1] else None
+    header_row = args[2] if len(args) > 2 else 1
+    is_book = path.lower().endswith((".xlsx", ".xlsm", ".xls"))
+    if not is_book and (stream or os.path.getsize(path) >= STREAM_BYTES):
+        stream_profile(path, header_row)
+        return
     df = load(path, sheet, header_row)
     df = df.dropna(how="all")
     n = len(df)
