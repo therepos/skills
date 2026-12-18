@@ -6,8 +6,9 @@ Usage:
 
 Prints: size, columns, blanks, date ranges, totals of amount columns,
 candidate key columns, a sample value per column, columns whose values are
-two fields joined by a separator, columns that look alike, fully duplicated
-rows and months with no rows.
+two fields joined by a separator, amounts that are a document total repeated
+on every line, columns that look alike, fully duplicated rows and months with
+no rows.
 Reads everything as text first so nothing is silently converted.
 
 This file contains no backslash character. If a viewer shows one, the viewer
@@ -85,6 +86,30 @@ def look_alike(text_cols):
     return out
 
 
+def repeated_totals(df, num_cols, group_cols):
+    """Amount columns that hold the same value on every row of a group, for the finest column that groups rows."""
+    out = []
+    for c, nums in num_cols.items():
+        if nums.nunique(dropna=True) < 20:
+            continue
+        for _distinct, g in sorted(group_cols, key=lambda x: -x[0]):
+            keys = df[g].astype("string").str.strip()
+            sizes = nums.groupby(keys).size()
+            multi = sizes[sizes > 1].index
+            if len(multi) < 20:
+                continue
+            spread = nums.groupby(keys).nunique(dropna=False)
+            share = float((spread[multi] == 1).mean())
+            if share >= 0.95:
+                once = nums.groupby(keys).first().sum()
+                out.append(
+                    f"'{clean(c)}' is the same on every row in {share:.0%} of the {len(multi)} multi-row groups of "
+                    f"'{clean(g)}'. Sum over rows {nums.sum():,.2f}; counted once per group {once:,.2f}"
+                )
+                break
+    return out
+
+
 def clean(c):
     return str(c).replace(chr(13), " ").replace(chr(10), " ")
 
@@ -109,6 +134,8 @@ def main():
     date_cols = []
     text_cols = {}
     joined = []
+    num_cols = {}
+    group_cols = []
     for c in df.columns:
         s = df[c].astype("string").str.strip()
         s = s.mask(s == "")
@@ -125,6 +152,7 @@ def main():
             share_date = dates.notna().mean()
             if share_num >= 0.98:
                 kind = "number"
+                num_cols[c] = to_number(s)
                 whole = bool((nums.dropna() % 1 == 0).all())
                 detail = (
                     f"sum {nums.sum():,.2f}; min {nums.min():,.2f}; max {nums.max():,.2f}; "
@@ -144,6 +172,8 @@ def main():
         if filled:
             first = str(s.dropna().iloc[0]).replace(chr(13), " ").replace(chr(10), " ")
             sample = first[:40] + ("..." if len(first) > 40 else "")
+            if kind == "text" and blank == 0 and n * 0.05 <= distinct < n:
+                group_cols.append((distinct, c))
             if kind == "text":
                 text_cols[c] = s
                 for sep in SEPARATORS:
@@ -161,6 +191,13 @@ def main():
             print(f"  '{name}': {share:.0%} of values contain '{sep}'")
     else:
         print("Joined values: none found with the separators " + " ".join(SEPARATORS))
+    repeated = repeated_totals(df, num_cols, group_cols)
+    if repeated:
+        print("Amounts repeated on every line of a document (a document total, not a line amount; add it once per document):")
+        for line in repeated:
+            print("  " + line)
+    else:
+        print("Amounts repeated on every line of a document: none found")
     alike = look_alike(text_cols)
     if alike:
         print("Look-alike columns (compare before choosing one for a test):")

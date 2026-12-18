@@ -20,6 +20,7 @@ Run `scripts/profile_listing.py <file> [sheet]` or do the same by hand. Report:
 - Source: the system and report name, who provided it, when it was extracted, and the period it covers. The extraction date matters. A listing is a picture of one moment.
 - Size: row count, column list, date range, total of each amount column.
 - Level: what one row is. A line, a document, a person, an event. Say how many lines per document.
+- Amount level: for every amount column, check whether it is a line amount or a document total repeated on every line of the document. If it is repeated, count it once per document in every total and in every test. Adding it over the lines overstates it.
 - Keys: which column identifies a row, and whether it is unique.
 - Values: for every column a test will match on, print sample values and read them. A header says what a column is meant to hold. Only the values show what it holds. Look for a prefix or suffix, two fields joined by a separator (such as a date and a number), leading zeros, mixed case and stray spaces. Split or clean such a column before matching on it, and say that you did.
 - Look-alike columns: where two columns have the same or a similar header, compare their values, say how they differ, and say which one the test uses and why.
@@ -71,7 +72,8 @@ A flag is not an exception. For each flagged item or group, look at the other co
 
 A count of flags is not a result. Thousands of flags handed back unsorted are of no use to the user and usually mean the rule is too loose.
 - Narrow with the other columns until every group is false, true or cannot tell. Useful columns are the supplier's own invoice number, the description or memo, the billing period, the purchase order and the dates.
-- Before calling a pair true or false, look for entries that cancel it: credit notes, reversals, refunds and adjustments for the same supplier and amount. State the net effect.
+- Before calling a pair true or false, look for entries that cancel it: credit notes, reversals, refunds and adjustments for the same supplier. Search every text column for the invoice number, not only the key column, because a credit often quotes it in a memo or reference. A credit may be split over several lines or documents, so compare the total. Check whether the credit and a payment share a payment reference. State the net effect.
+- A recorded credit or refund shows the entry was reversed in the books. It does not show that the money came back. Say which of the two the data supports.
 - The "cannot tell" list must be short enough to check against documents. List every item on it with its row number, document number, date and amount.
 - If a test still flags more than can be sorted, tighten the rule, say how, and report both counts.
 

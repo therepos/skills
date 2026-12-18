@@ -1,6 +1,6 @@
 # ia-analyse — maintainers' notes
 
-Current: **ia-analyse v1.1**.
+Current: **ia-analyse v1.2**.
 
 - What it does: Run audit tests over a whole listing.
 - Agent: IA Analyst.
