@@ -24,10 +24,10 @@ ia-template
 | `IA Analyst` | Gathers evidence, tests, analyses, drafts findings and replies. | `agent/analyst.txt` | ia-extract, ia-test, ia-analyse, ia-evaluate, ia-report, ia-followup, ia-respond |
 | `IA Reviewer` | Reviews workpapers. Tries to prove the work wrong. | `agent/reviewer.txt` | ia-review, ia-verify, ia-crosscheck |
 
-Descriptions for the agent screen:
-- IA Planner: `Builds and updates the internal audit work programme, and coordinates a job worked through several chats.`
-- IA Analyst: `Internal audit analyst. Extracts evidence, tests samples, runs data tests, and drafts findings and replies. Every fact is sourced and every conclusion is tested first.`
-- IA Reviewer: `Internal audit reviewer. Give it a piece of work and its sources, and it tries to prove the work wrong before the client or the reviewer does.`
+Descriptions for the agent screen. Each starts with the model to pick in the chat, because the description is shown whenever the agent is opened. The Planner needs GPT-6.2 Sol. The analyst and the reviewer must be on different models. Which way round is better is not yet proven:
+- IA Planner: `Use GPT-6.2 Sol. Builds and updates the internal audit work programme, and coordinates a job worked through several chats.`
+- IA Analyst: `Use GPT-6.2 Sol. Extracts facts from audit evidence, tests and analyses it, and drafts findings with the source stated for every claim.`
+- IA Reviewer: `Use Opus 5.5. Give it a piece of work and its sources, and it tries to prove the work wrong before the client or the reviewer does.`
 
 ## Set up an agent
 
