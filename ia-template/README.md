@@ -56,9 +56,10 @@ Tested in Copilot Chat, in a bare Agent Builder agent and in IA Analyst on 18 De
 | Sender and sent time of a saved email by plain reading | Unreliable. Three settings gave three answers, one with an address that is not in the file | `ia-extract` reads emails with a script |
 | Stay inside the Knowledge folder | Not strictly. It searched the whole site | Instructions say to use only files of the job |
 | Upload the skill zips to an agent | Works. Seven zips accepted for IA Analyst | Upload each zip as it is |
-| Run a skill's script, GPT model | Works. The script is in the code area and ran as shipped | Run it as it is |
-| Run a skill's script, Opus model | Not directly. The code area cannot see the skill folder. The view tool can open the script but adds backslashes | The agent copies the script into the code area. Analyst and reviewer scripts hold no backslash, so every one it sees is removed. Planner scripts are too long to copy and are not yet tested on Opus |
-| Data test over a full listing | Profile exact. First duplicate test wrongly reported nil because it matched on a joined column | `ia-analyse` 1.1: read values before matching, prove a nil result, sort the flags |
+| Run a skill's script, GPT model | Works. The script is in the code area and ran as shipped. The three Planner selftests passed with the versions of the zips | Run it as it is |
+| Run a skill's script, Opus model | Not directly. The code area cannot see the skill folder. The view tool can open the script but adds backslashes | The agent copies the script into the code area. Analyst and reviewer scripts hold no backslash, so every one it sees is removed. Planner scripts are too long to copy. On Opus the Planner refused to build and asked for the zips, which is the right behaviour: use GPT-6.2 Sol for the Planner |
+| Data test over a full listing | Profile exact. First duplicate test wrongly reported nil because it matched on a joined column. After `ia-analyse` 1.1 it found all three matching pairs, but added an invoice total over its lines and missed a credit that cancelled one pair | `ia-analyse` 1.2: read values before matching, prove a nil result, sort the flags, count a repeated document total once, search for cancelling entries by invoice number |
+| Review by a second agent on the other model | Works. IA Reviewer on GPT-6.2 Sol caught the overstated amount in the analyst's result and noted that a recorded refund is not proof of cash received | Analyst on one named model, reviewer on the other |
 
 ## Updating
 
