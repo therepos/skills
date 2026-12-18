@@ -1,0 +1,121 @@
+---
+name: ia-coordinate
+description: Organise an audit job that is worked through several chats at once, with one person carrying messages between them. Use this whenever the user wants to plan or split the work, set up a new job, write prompts for analyst or reviewer chats, decide what to do next, update the state of the job, take in a chat's report, measure progress, or build a consolidated output such as a findings list, a request list or a status pack from the Log.
+---
+
+# ia-coordinate
+
+Several chats can do in a day what one cannot, but only if they do not collide and nothing is lost between them. Chats do not see each other. What holds the work together is a small set of shared files and a few rules that every chat follows. The planner's job is to keep those in order and to keep judgment in one place.
+
+## The shared files
+
+Both come from `ia-template/job` and sit in a folder the user controls.
+
+1. `Rules.md`. A short file every chat reads first: scope, standing decisions, names, what not to touch.
+2. `Log.xlsx`. One workbook the user keeps, with these sheets:
+   - State: what is decided and what is open, newest first.
+   - Files: every evidence file with its link.
+   - Requests: questions or requests to the client.
+   - Findings: candidate findings.
+   - Actions: things a person on the team must do.
+
+The chats cannot save to SharePoint. Each chat ends its reply with rows ready to paste, and the user pastes them. Rows are only ever added. A row is corrected by adding a new row that refers to the old number.
+
+Each chat hands back one output of its own and nothing else.
+
+## Step 1: Set up
+
+- Scope. If the job has a work programme with a Scope sheet, take the scope items from it. Otherwise read the scope document and list the items. Give each a short reference. Every later test and request points to one of these.
+- Files. Read the Files sheet. Map files to scope items. List scope items with no files, and files that map to nothing.
+- Rules. Fill in `Rules.md` with the scope items and the user's standing decisions.
+- Layout. Mock the layout of each output in chat and agree it before any file is built.
+
+## Step 2: Split the work
+
+- Divide the work into blocks that do not overlap. A block is a set of tests or workpaper tabs with its own source files and its own output.
+- No two chats write to the same output. No chat edits the team's master file, the client's request list or another chat's output.
+- Give each chat a name and a numbering prefix so two chats never use the same number. The planner is P. Analyst chats are A1, A2 and so on. Reviewer chats are R1, R2 and so on. Rows from analyst 3 are numbered A3-01, A3-02.
+- Put mechanical work (extraction, counting, matching, coverage checks) in analyst chats. Keep judgment (is this a finding, is this request needed, what does it mean) with the planner.
+- Analyst chats and reviewer chats run on different named models, so a review is independent of the work.
+
+## Step 3: Write the prompts
+
+Label every prompt with its destination. A prompt pasted into the wrong chat wastes a round.
+
+Analyst prompt:
+
+    For <chat name>
+    You are <chat name>. First read the Rules: <link>. Then read the State sheet of the Log: <link>.
+    Your block: <tests or tabs>. Scope items: <references>.
+    Your source files: <links>.
+    Your output: <one named output>. Do not change anything else.
+    For every row state the source file and location.
+    Your numbering prefix is <prefix>.
+    End with: Verified, Not verified, and Log rows for any request, finding or action.
+    Report in at most 10 lines: done, not done, what you could not read.
+
+Reviewer prompt:
+
+    For <chat name>
+    You are reviewing <one thing>. Do not redo the work.
+    Rule for the check: <a rule that can be applied mechanically>.
+    Sources: <links>.
+    Work one unit at a time. After each unit give its result, then the line "NEXT: <next unit>".
+    Rate each issue MUST FIX, SHOULD FIX or NOTE.
+    End with "REVIEW COMPLETE" and a count by rating. Report in at most 12 lines.
+
+A review brief is narrow and mechanical. "Check the workpaper" is not a brief. "For each of the 17 tabs, does every Yes or No have a source file and location beside it" is.
+
+## Step 4: Take in a report
+
+When the user pastes a chat's report:
+
+1. Check it against its block. Was everything in the block addressed? What was left?
+2. Read the Verified and Not verified lines. Anything not verified stays open.
+3. For each proposed finding or client request, re-perform the key point from the source yourself, then run the ia-evaluate skill. Accept, send back, or drop. Analysts count well. The question "is there another explanation, and can the evidence rule it out" stays with the planner.
+4. For each "covered elsewhere", open the place named. If no place is named, it is not covered.
+5. Give the user the rows for the State sheet: what was accepted, what changed, what is open.
+
+If a chat's result shows an earlier planner position was wrong, record a Correction in the State sheet. Do not quietly change course.
+
+## Step 5: Requests to the client
+
+Before a request is accepted into the Log, it has:
+- the scope item it serves,
+- what we already have,
+- what is missing or what was found,
+- why it is needed,
+- what follows if the answer is one thing or the other,
+- verified and not verified.
+
+Then ask: can the files held answer it, and would the conclusion change either way? If not, drop it. Fewer, well-founded requests are worth more than a long list.
+
+## Step 6: Measure progress
+
+Do not estimate. The planner and the analysts are the authors and will overstate.
+
+- Define the unit: a test step, a tab, a sample, a request item.
+- Count units listed and units done with evidence. A unit is done only when its output has a source for every row and nothing is left as "to follow".
+- Have a separate reviewer chat do the count with that rule.
+- Report "N of M" and list what is not done. A percentage alone is not a report.
+
+## Step 7: Consolidate
+
+- Build each consolidated output from the Log sheets, not from what the chats said.
+- Keep the row numbers so every line can be traced back.
+- Mark what changed since the previous issue.
+- Run the ia-crosscheck skill before the output goes to the team or the client.
+- Outputs for people are written neutrally and name no tools.
+
+## Keeping the state
+
+The State sheet is what lets a chat be closed and a new one continue. After every decision, add a row: date and time, what was decided or changed, why, and what it affects. The top of the sheet always answers three questions for a newcomer: what is done, what is open, what must not be touched.
+
+## Output
+
+First line: the answer or the outcome.
+
+Then, as the task requires:
+- prompts in code blocks, each headed with its destination,
+- "Log rows", tab-separated, in the column order of the sheet they belong to,
+- at most five bullets for what the user must decide or act on.
