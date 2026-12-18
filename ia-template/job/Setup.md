@@ -6,15 +6,18 @@ In your own SharePoint site, create a folder for the job and copy these four fil
 
 Fill in `Rules.md`.
 
-## 2. Make the job's agents
+## 2. Point the agents at the job
 
-Agents are reused across jobs, but Knowledge is per job. For each job:
+Agent Builder has no copy option, so the same three agents are used for every job. Knowledge is what changes.
 
-1. In Copilot, make a copy of **IA Analyst** and name it `IA Analyst - [job]`. If your Copilot has no copy option, create a new agent, paste `analyst.txt` and upload the same skill zips.
-2. Under **Knowledge**, add the engagement's evidence folder.
-3. Switch **Outlook**, **Teams** and web search off, so it answers from the job's files only.
-4. Save. Do the same for **IA Reviewer** and **IA Planner** if you will use them on this job.
-5. In the chat, choose a named model. Use one model for the analyst and a different one for the reviewer.
+1. Open **IA Analyst**, choose Edit, and under **Knowledge** add the engagement's evidence folder. Save.
+2. Do the same for **IA Reviewer**, so it can find the sources it checks against.
+3. When the job closes, remove the folder from Knowledge.
+4. If two jobs are open at once, add both folders and start each request with the name of the job.
+5. Outlook, Teams and web search can stay on. The agent may then draw on another job's files or emails, so check the source it names on each answer. For online research on a client matter, leave the client's name out of the question.
+6. In the chat, choose a named model. Use one model for the analyst and the other for the reviewer. The Planner needs GPT-6.2 Sol.
+
+The usual flow: ask the agent to find the file, paste the link of the file it names, and it reads the file in full.
 
 What Knowledge does and does not do:
 - It finds and lists the files of the folder, with their paths.

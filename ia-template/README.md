@@ -35,7 +35,7 @@ Descriptions for the agent screen. Each starts with the model to pick in the cha
 2. Paste the whole instructions file into **Instructions**.
 3. **Skills → Add → Upload skill**: upload each zip as it is. Do not unzip. The list then shows each skill with its version at the start of the description (`v1.0 - Pull facts ...`).
 4. Set the thinking level to **Think deeper**. The agent screen offers no named model.
-5. Knowledge: leave empty on these three. Knowledge is added on the per-job copy (see `job/Setup.md`).
+5. Knowledge: add the folder of each open job, and remove it when the job closes (see `job/Setup.md`). Agent Builder has no copy option, so there are no per-job copies.
 6. Save. Keep the agent private until it has passed the tests.
 7. For IA Planner, in **Preview** ask: `run the selftest of each skill`. Expect three lines starting `SELFTEST PASSED`, with the same versions as the zips. If a selftest cannot run, the chat has no script sandbox: try another model in the model picker, in a new chat. The skills need Python with `openpyxl`, and the sandbox cannot install packages.
 
@@ -49,12 +49,14 @@ Tested in Copilot Chat, in a bare Agent Builder agent and in IA Analyst on 18 De
 |---|---|---|
 | Read a file from a link pasted in the chat, and run code on it | Works. Exact on a 63 MB workbook with both named models | Files are read in full from links |
 | List the files of a folder set as Knowledge | Works. 27 of 27 files with paths | Knowledge is used to find and list |
-| List a folder in plain chat, with no Knowledge | Does not work. Search only, 8 of 27 | Use the per-job agent, or the script in `job/Setup.md` |
+| List a folder in plain chat, with no Knowledge | Does not work. Search only, 8 of 27 | Add the job folder to the agent's Knowledge, or use the script in `job/Setup.md` |
 | Run code on a file reached through Knowledge alone | Does not work. The code area cannot fetch the file | Ask the user for the link |
 | Say "not found" when a document is not there | Works. It said so and said where it looked | Required by the instructions |
 | Save or add to a file in SharePoint | Does not work | The chat hands back rows. The user pastes them into `Log.xlsx` |
 | Sender and sent time of a saved email by plain reading | Unreliable. Three settings gave three answers, one with an address that is not in the file | `ia-extract` reads emails with a script |
 | Stay inside the Knowledge folder | Not strictly. It searched the whole site | Instructions say to use only files of the job |
+| Find a file through Knowledge, then read it from its link | Works. IA Analyst found the right saved email in the job folder without a link, asked for the link, then read the sender and sent time with the script | The usual flow of every job |
+| Copy an agent | Not offered. The menu has only a download for Teams and a move to Copilot Studio | Same three agents for every job. Knowledge changes |
 | Upload the skill zips to an agent | Works. Seven zips accepted for IA Analyst | Upload each zip as it is |
 | Run a skill's script, GPT model | Works. The script is in the code area and ran as shipped. The three Planner selftests passed with the versions of the zips | Run it as it is |
 | Run a skill's script, Opus model | Not directly. The code area cannot see the skill folder. The view tool can open the script but adds backslashes | The agent copies the script into the code area. Analyst and reviewer scripts hold no backslash, so every one it sees is removed. Planner scripts are too long to copy. On Opus the Planner refused to build and asked for the zips, which is the right behaviour: use GPT-6.2 Sol for the Planner |
@@ -64,7 +66,7 @@ Tested in Copilot Chat, in a bare Agent Builder agent and in IA Analyst on 18 De
 ## Updating
 
 - A new skill release: delete that skill in each agent that has it, upload the new zip. A skill without a version in front of its description is an old upload.
-- A change to an instructions file: edit it here, then paste it again in every agent, including the per-job copies. `release.py` copies `agent/planner.txt` into the three work-programme zips as `ref/agent-instructions.txt`, so those zips carry the instructions they were released with.
+- A change to an instructions file: edit it here, then paste it again in the agent. `release.py` copies `agent/planner.txt` into the three work-programme zips as `ref/agent-instructions.txt`, so those zips carry the instructions they were released with.
 - A change to a job template: new jobs get it. Running jobs keep their own copy.
 
 ## Testing the agents
@@ -86,7 +88,7 @@ The instructions, the review skills and the tests are all built around the same 
 
 ## What has not been proven
 
-- The eleven new skills have not been uploaded to Agent Builder yet. They are built by `release.py` in the format it accepted before.
-- Whether Copilot always picks the right skill. If it does not, name the skill in the request.
-- The scripts in the new skills were tested outside Copilot. Copilot showed it has the libraries they need.
-- Whether an agent can be copied in Agent Builder, for the per-job copies.
+- Whether Copilot always picks the right skill. In the tests on 18 December it did. If it does not, name the skill in the request.
+- `agent/tests.xlsx` has not been run on a closed job.
+- The file-list script in `job/Setup.md` has not been run on the laptop.
+- Which model is the better analyst and which the better reviewer. Both pairings worked once each.
