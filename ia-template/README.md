@@ -57,7 +57,7 @@ Tested in Copilot Chat, in a bare Agent Builder agent and in IA Analyst on 18 De
 | Stay inside the Knowledge folder | Not strictly. It searched the whole site | Instructions say to use only files of the job |
 | Upload the skill zips to an agent | Works. Seven zips accepted for IA Analyst | Upload each zip as it is |
 | Run a skill's script, GPT model | Works. The script is in the code area and ran as shipped | Run it as it is |
-| Run a skill's script, Opus model | Not directly. The code area cannot see the skill folder. The view tool can open the script but adds backslashes | The agent copies the script into the code area. Analyst and reviewer scripts hold no backslash, so every one it sees is removed. Planner scripts are too long to copy: attach the skill zip to the chat |
+| Run a skill's script, Opus model | Not directly. The code area cannot see the skill folder. The view tool can open the script but adds backslashes | The agent copies the script into the code area. Analyst and reviewer scripts hold no backslash, so every one it sees is removed. Planner scripts are too long to copy and are not yet tested on Opus |
 | Data test over a full listing | Profile exact. First duplicate test wrongly reported nil because it matched on a joined column | `ia-analyse` 1.1: read values before matching, prove a nil result, sort the flags |
 
 ## Updating
