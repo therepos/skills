@@ -31,7 +31,9 @@ Ask the job's analyst:
 List every file in the evidence folder and its subfolders, with the full path of each. Do not summarise. Give the count at the end. Say which paths you could not confirm.
 ```
 
-Check the count against SharePoint, then paste the list into the **Files** sheet of the Log. Add the link of a file to its row when you first use it.
+Check the count against SharePoint, then paste the list into the **Files** sheet of the Log. Add the link of a file to its row when you first use it. For a job with more than about 50 files, use the script in section 4 instead, so that every row has its link from the start.
+
+Then have the analyst run the file check on the files of each block (see `Prompts.md`). Files with a password, in an old format or damaged are asked for again now.
 
 ## 4. Fallback: make the file list with a script
 

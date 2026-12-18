@@ -42,11 +42,13 @@ Add to this list as decisions are made. Latest first.
 9. "Covered elsewhere" names the file and location, and someone opens it.
 10. Every piece of work ends with Verified and Not verified.
 11. Anything the team must act on names the file, tab and cell.
-12. Do not change the team's master files, the client's request list or another chat's output. Proposals go in your own output.
+12. Do not change the team's master files, the client's request list or another chat's output. Proposals go in your own output. Results for a workpaper go into a copy, filled by the ia-record skill, with its fill log.
 13. Rows for the Log are added, never edited. Correct a row by adding a new one that refers to it.
 14. Use your own numbering prefix.
 15. Saved emails are read with code. Code output is shown as printed.
 16. Outputs for people are written neutrally and name no tools.
+17. A file that cannot be read (password, old format, scanned, damaged) is logged in the Files sheet with the reason. It is never answered from its name.
+18. Before the job closes, every file in the Files sheet is cited, a duplicate, another team's, not relevant or not read, and the counts add up.
 
 ## 5. Names and numbering
 

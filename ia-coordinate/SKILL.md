@@ -21,12 +21,14 @@ Both come from `ia-template/job` and sit in a folder the user controls.
 
 The chats cannot save to SharePoint. Each chat ends its reply with rows ready to paste, and the user pastes them. Rows are only ever added. A row is corrected by adding a new row that refers to the old number.
 
-Each chat hands back one output of its own and nothing else.
+Each chat hands back one output of its own and nothing else. Where the output is the team's workpaper, the analyst fills a copy with the ia-record skill and hands back the filled copy and its fill log. The master stays with the team.
 
 ## Step 1: Set up
 
 - Scope. If the job has a work programme with a Scope sheet, take the scope items from it. Otherwise read the scope document and list the items. Give each a short reference. Every later test and request points to one of these.
 - Files. Read the Files sheet. Map files to scope items. List scope items with no files, and files that map to nothing.
+- Links. A chat can read a file in full only from its link. Put the link of every file in the Files sheet at the start (the script in `Setup.md` does this in one go), and give each analyst the links of its block in its prompt. A job with hundreds of files cannot be run by pasting links one at a time.
+- Unreadable files. Have an analyst run the file check of ia-extract (`can_read.py`) over the files of its block first. Anything with a password, in an old format or damaged becomes an Action for the team on day one, not a surprise at the end.
 - Rules. Fill in `Rules.md` with the scope items and the user's standing decisions.
 - Layout. Mock the layout of each output in chat and agree it before any file is built.
 
@@ -99,7 +101,17 @@ Do not estimate. The planner and the analysts are the authors and will overstate
 - Have a separate reviewer chat do the count with that rule.
 - Report "N of M" and list what is not done. A percentage alone is not a report.
 
-## Step 7: Consolidate
+## Step 7: Coverage before closing
+
+"We covered everything the client provided" is a claim. Prove it from the Files sheet before the last request list or the report goes out.
+
+- Every row of the Files sheet ends in exactly one of: cited (a workpaper row or a Log row names it), duplicate of another file (name the other file and how you know: same size, or compared), another team's (say whose), not relevant to scope (say why in a few words), could not be read (say why).
+- The counts add up to the number of files. Give the count of each.
+- A file that is in scope and not cited is opened by an analyst before the job closes. Uncited is not the same as irrelevant.
+- Compare the file list with the list at the start. Files added since are new evidence. Files changed since are flagged: an evidence copy should not change.
+- Give this to a reviewer chat as a mechanical brief: "For each row of the Files sheet, which of the five applies, and where is it cited."
+
+## Step 8: Consolidate
 
 - Build each consolidated output from the Log sheets, not from what the chats said.
 - Keep the row numbers so every line can be traced back.

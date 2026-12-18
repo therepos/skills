@@ -27,6 +27,24 @@ End with: Verified, Not verified, and Log rows for any request, finding or actio
 Report in at most 10 lines: done, not done, what you could not read.
 ```
 
+## Fill the workpaper (IA Analyst)
+
+After the results of a tab are settled. The chat needs the workbook's link, not Knowledge.
+
+```
+Workbook: [link]
+Put the results of [tab] into a copy of this workbook with the ia-record skill.
+Fill empty cells only. Do not write over anything the team has entered. Where your result differs from the team's, leave the cell and list the difference with tab and cell.
+Show me the check result before you apply. Then give me the filled copy and the fill log as download links.
+```
+
+## Check the files before work starts (IA Analyst)
+
+```
+Files: [links]
+Run the file check on these files. Do not read them yet. Give me the table as printed, then the files I must ask the team to provide again and why.
+```
+
 ## Start a reviewer chat (IA Reviewer)
 
 ```
@@ -59,6 +77,15 @@ Re-check anything that would become a finding or a request before accepting it. 
 
 ```
 You are [name]. Read the Rules: [link]. Read the State sheet of the Log: [link]. Tell me in five lines what is done, what is open and what you will do next. Wait for my go-ahead.
+```
+
+## Coverage check before closing (IA Reviewer)
+
+```
+Log: [link]
+Workpapers: [links]
+For each row of the Files sheet, say which one applies: cited (name the tab and row, or the Log row), duplicate (of which file), another team's, not relevant to scope (why), or not read (why). Work 50 rows at a time, then the line "NEXT: [next rows]".
+End with "CHECK COMPLETE", the count of each, and the files in scope that nothing cites.
 ```
 
 ## Final check before anything is issued (IA Reviewer)

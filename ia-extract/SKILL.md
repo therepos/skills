@@ -17,6 +17,7 @@ Work on one file at a time. Use your knowledge sources to find and list the file
 
 ## Step 2: Read the file itself, all of it
 
+- Check first. Run `scripts/can_read.py` once per conversation with no file, to see what this sandbox can open. Then run `scripts/can_read.py <file> [more files]` on the files you were given. It tells the type from the file's own content and gives one verdict per file: CAN READ, CAN READ WITH LIMITS or CANNOT READ, with the reason (a password, an old format, a scanned PDF, a cut-off file, embedded files inside a workbook). Every file that is not CAN READ goes in the reading log with that reason, and the user is told what to provide instead. Never work around a file you cannot read by answering from its name or from a search result.
 - Open the file. Do not rely on search results, previews, file names or an earlier summary.
 - Long document: read it in parts until the end. Note the page count.
 - Spreadsheet: read every sheet, including hidden ones. Note the sheet names and row counts. Evidence is often in pictures placed on the sheet. Run `scripts/extract_workbook.py <file.xlsx> <output folder>` to list every cell and every picture, then look at the pictures.
@@ -30,6 +31,8 @@ Keep a reading log as you go:
 | File | Read | Could not read |
 |---|---|---|
 | name | pages 1 to 14, or sheets A, B (240 rows) | page 9 scanned and unclear, 2 attachments not opened |
+
+A file with a password, in an old format or damaged is a row in this log, not a silent gap. Say which facts wanted could be in it.
 
 ## Step 3: Record each fact with its quote
 

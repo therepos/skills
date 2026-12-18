@@ -39,6 +39,7 @@ therepos/skills
 ├── ia-test               test samples against the client's rule
 ├── ia-analyse            tests on full listings (DA)
 ├── ia-evaluate           test other explanations before concluding
+├── ia-record             write results into a copy of the workpaper
 ├── ia-report             write findings and the report
 ├── ia-followup           follow up prior-year findings
 ├── ia-respond            reply to reviewer and client queries
@@ -76,7 +77,7 @@ therepos/skills
 | Agent | Role | Skills |
 |---|---|---|
 | IA Planner | plans and coordinates | ia-programme, ia-document, ia-learn, ia-coordinate, ia-evaluate, ia-crosscheck |
-| IA Analyst | does the work and drafts | ia-extract, ia-test, ia-analyse, ia-evaluate, ia-report, ia-followup, ia-respond |
+| IA Analyst | does the work and drafts | ia-extract, ia-test, ia-analyse, ia-evaluate, ia-record, ia-report, ia-followup, ia-respond |
 | IA Reviewer | reviews and tries to break the work | ia-review, ia-verify, ia-crosscheck |
 
 Set-up steps, tested limits of Copilot and the test workbook are in [`ia-template/README.md`](ia-template/README.md). Setting up a new job is in [`ia-template/job/Setup.md`](ia-template/job/Setup.md).
@@ -84,6 +85,7 @@ Set-up steps, tested limits of Copilot and the test workbook are in [`ia-templat
 The line between the two kinds of ia skill:
 - `ia-programme`, `ia-document` and `ia-learn` own the AWP workbook. They are one engine (`scripts/awp.py`) that writes the workbook the same way every time. Nothing else writes or restyles it.
 - The other ia skills own the thinking. They follow whatever work programme the job has, in its own columns, and hand back rows.
+- `ia-record` is the one way those rows reach a workbook. It fills empty cells in a copy of any workbook, never restyles it, and logs every cell. It does not know the house format and does not replace the engine.
 
 ## Layout of a skill
 
