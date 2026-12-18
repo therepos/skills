@@ -166,3 +166,18 @@ Then, as the task requires:
 - prompts in code blocks, each headed with its destination,
 - the updated Log as a download link, as the script prints it (or, if the script cannot run, "Log rows", tab-separated, in the column order of the sheet they belong to),
 - at most five bullets for what the user must decide or act on.
+
+Last, whenever the user has something to carry or do, end with "Do next": numbered steps in the order to do them, one action each. Name the chat, the file and the place. The user is running several chats and should never have to work out the order.
+
+```
+Do next
+1. Upload Log.xlsx to the job folder and choose Replace.
+2. Paste "For Analyst 1" into the Analyst 1 chat.
+3. Paste "For Reviewer 1" into a new IA Reviewer chat, on the other model.
+4. When each one ends with its report, paste the whole reply here with the Log's link.
+Waiting on: Analyst 2 (tests 4 to 6).
+```
+
+- A step that can run at the same time as another says so. A step that must wait says what it waits for.
+- "Waiting on" lists every chat that has not reported, so nothing is forgotten when the user comes back.
+- If nothing is needed from the user, say "Nothing for you to do until [event]".
