@@ -19,7 +19,7 @@ Both come from `ia-template/job` and sit in a folder the user controls.
    - Findings: candidate findings.
    - Actions: things a person on the team must do.
 
-The chats cannot save to SharePoint. Each chat ends its reply with rows ready to paste, and the user pastes them. Rows are only ever added. A row is corrected by adding a new row that refers to the old number.
+The chats cannot save to SharePoint, so the Log has one writer: the planner. Analyst and reviewer chats end their reply with their rows. The user pastes each report into the planner chat, and the planner adds the accepted rows to a copy of the Log with `scripts/log.py` and hands the copy back (see "Updating the Log"). The user uploads it over the Log. Nobody pastes rows into cells, and two chats can never overwrite each other's rows. Rows are only ever added. A row is corrected by adding a new row that refers to the old number.
 
 Each chat hands back one output of its own and nothing else. Where the output is the team's workpaper, the analyst fills a copy with the ia-record skill and hands back the filled copy and its fill log. The master stays with the team.
 
@@ -76,9 +76,44 @@ When the user pastes a chat's report:
 2. Read the Verified and Not verified lines. Anything not verified stays open.
 3. For each proposed finding or client request, re-perform the key point from the source yourself, then run the ia-evaluate skill. Accept, send back, or drop. Analysts count well. The question "is there another explanation, and can the evidence rule it out" stays with the planner.
 4. For each "covered elsewhere", open the place named. If no place is named, it is not covered.
-5. Give the user the rows for the State sheet: what was accepted, what changed, what is open.
+5. Add the result to the Log (next section): the accepted rows with their re-check result, a State entry for what was accepted, sent back or dropped, and the three summary lines.
 
 If a chat's result shows an earlier planner position was wrong, record a Correction in the State sheet. Do not quietly change course.
+
+## Updating the Log
+
+Run `python scripts/log.py selftest` once per conversation. It must print `SELFTEST PASSED`. If it cannot run, hand back the rows as text and say that they must be pasted.
+
+1. You need the Log's link pasted in the chat. `python scripts/log.py show <Log.xlsx>` prints each sheet's columns, the values a column accepts, the highest number each chat has used and the state.
+2. Write one rows file per report taken in, named after the chat (`A1.json`):
+
+```json
+{
+  "by": "P",
+  "rows": [
+    {"sheet": "Requests", "No": "A1-03", "Logged by": "A1", "Scope ref": "S2",
+     "What we already have": "...", "What is missing or what was found": "...",
+     "Why we need it": "...", "Verified": "...", "Not verified": "...",
+     "Planner re-check": "Accepted"},
+    {"sheet": "State", "Type": "Decision", "What was decided or changed": "A1-03 accepted after re-check",
+     "Why": "...", "What it affects": "Request list"}
+  ],
+  "updates": [
+    {"sheet": "Requests", "No": "A1-01", "Status": "Sent", "Note": "sent 19 Dec"}
+  ],
+  "summary": {"done": "...", "open": "...", "do_not_touch": "..."}
+}
+```
+
+   - A row's keys are the column headers exactly as `show` prints them. The number keeps the prefix of the chat that raised it. The date and the opening status are filled in if left out.
+   - `updates` changes only the re-check, status and note of a row already in the Log. Anything else is corrected with a new row.
+   - `summary` replaces the three lines at the top of the State sheet. Write them for a newcomer.
+   - A row the re-check sent back or dropped is still logged, with that result. The Log shows what was raised, not only what survived.
+3. `python scripts/log.py check <Log.xlsx> A1.json A2.json`. Correct every `error:`. The script refuses a number already in the Log or used twice, a number that does not match its chat, an empty required column, a value a column does not accept, and anything that looks like an identity number.
+4. `python scripts/log.py add <Log.xlsx> <output folder> A1.json A2.json`. It writes a copy under the same file name, puts new State entries on top, and confirms every row that was in the Log is still there. It must print `VERIFY PASSED` and `LOG UPDATED`.
+5. Paste the link as printed. Tell the user to upload the file to the job folder and choose Replace, and say when you read the Log: a change made in SharePoint after that is not in the copy.
+
+Take in several reports in one run where you can. One upload then covers all of them.
 
 ## Step 5: Requests to the client
 
@@ -121,7 +156,7 @@ Do not estimate. The planner and the analysts are the authors and will overstate
 
 ## Keeping the state
 
-The State sheet is what lets a chat be closed and a new one continue. After every decision, add a row: date and time, what was decided or changed, why, and what it affects. The top of the sheet always answers three questions for a newcomer: what is done, what is open, what must not be touched.
+The State sheet is what lets a chat be closed and a new one continue. After every decision, add a State row through `log.py`: date and time, what was decided or changed, why, and what it affects. The top of the sheet always answers three questions for a newcomer: what is done, what is open, what must not be touched.
 
 ## Output
 
@@ -129,5 +164,5 @@ First line: the answer or the outcome.
 
 Then, as the task requires:
 - prompts in code blocks, each headed with its destination,
-- "Log rows", tab-separated, in the column order of the sheet they belong to,
+- the updated Log as a download link, as the script prints it (or, if the script cannot run, "Log rows", tab-separated, in the column order of the sheet they belong to),
 - at most five bullets for what the user must decide or act on.

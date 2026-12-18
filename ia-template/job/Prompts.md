@@ -70,7 +70,8 @@ The original question or request was: [paste]
 ```
 Report from [Analyst 1]:
 [paste the report]
-Re-check anything that would become a finding or a request before accepting it. Then give me the rows for the State sheet.
+Log: [link]
+Re-check anything that would become a finding or a request before accepting it. Then add the rows to the Log and give me the updated Log to upload.
 ```
 
 ## Pick up after a break, in a new chat

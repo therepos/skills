@@ -37,7 +37,7 @@ Descriptions for the agent screen. Each starts with the model to pick in the cha
 4. Set the thinking level to **Think deeper**. The agent screen offers no named model.
 5. Knowledge: add the folder of each open job, and remove it when the job closes (see `job/Setup.md`). Agent Builder has no copy option, so there are no per-job copies.
 6. Save. Keep the agent private until it has passed the tests.
-7. For IA Planner, in **Preview** ask: `run the selftest of each skill`. Expect three lines starting `SELFTEST PASSED`, with the same versions as the zips. If a selftest cannot run, the chat has no script sandbox: try another model in the model picker, in a new chat. The skills need Python with `openpyxl`, and the sandbox cannot install packages.
+7. For IA Planner, in **Preview** ask: `run the selftest of each skill`. Expect four lines starting `SELFTEST PASSED` (ia-programme, ia-document, ia-learn, ia-coordinate), with the same versions as the zips. If a selftest cannot run, the chat has no script sandbox: try another model in the model picker, in a new chat. The skills need Python with `openpyxl`, and the sandbox cannot install packages.
 
 In the chat, choose a named model each time. Use one model for the analyst and a different one for the reviewer, so the review is independent.
 
@@ -52,7 +52,7 @@ Tested in Copilot Chat, in a bare Agent Builder agent and in IA Analyst on 18 De
 | List a folder in plain chat, with no Knowledge | Does not work. Search only, 8 of 27 | Add the job folder to the agent's Knowledge, or use the script in `job/Setup.md` |
 | Run code on a file reached through Knowledge alone | Does not work. The code area cannot fetch the file | Ask the user for the link |
 | Say "not found" when a document is not there | Works. It said so and said where it looked | Required by the instructions |
-| Save or add to a file in SharePoint | Does not work | The chat hands back rows. The user pastes them into `Log.xlsx`. For a workpaper, `ia-record` fills a copy and gives it as a download |
+| Save or add to a file in SharePoint | Does not work | The chat hands back a file to upload. The planner adds every chat's rows to a copy of `Log.xlsx` (`ia-coordinate`), and `ia-record` fills a copy of the workpaper |
 | Sender and sent time of a saved email by plain reading | Unreliable. Three settings gave three answers, one with an address that is not in the file | `ia-extract` reads emails with a script |
 | Stay inside the Knowledge folder | Not strictly. It searched the whole site | Instructions say to use only files of the job |
 | Find a file through Knowledge, then read it from its link | Works. IA Analyst found the right saved email in the job folder without a link, asked for the link, then read the sender and sent time with the script | The usual flow of every job |
@@ -90,7 +90,8 @@ The instructions, the review skills and the tests are all built around the same 
 
 - Whether Copilot always picks the right skill. In the tests on 18 December it did. If it does not, name the skill in the request.
 - `agent/tests.xlsx` has not been run on a closed job.
-- `ia-record` (fill a copy of the workpaper), `can_read.py` (file check) and `match_keys.py` (two-file key check) were written and tested outside Copilot on 18 December. None has been run inside Copilot. First test: the selftest of `ia-record` in IA Analyst on each model, then a fill of one tab of a closed job, compared cell by cell with the signed-off tab.
+- `ia-record` (fill a copy of the workpaper), `log.py` (add rows to a copy of the Log), `can_read.py` (file check) and `match_keys.py` (two-file key check) were written and tested outside Copilot on 18 December. None has been run inside Copilot. First test: the selftest of `ia-record` in IA Analyst on each model, then a fill of one tab of a closed job, compared cell by cell with the signed-off tab.
+- Whether uploading the updated Log over the old one in SharePoint keeps the link every chat was given. It should, since the file name is the same. Check once.
 - IA Analyst now has eight skills, the most an agent takes. A ninth means moving one to another agent.
 - Whether an agent can open a file from a link it reads inside the Files sheet of the Log, without the link being pasted in the chat. If it can, the user pastes one link per job. If it cannot, the user pastes the links of each block. Test this before a job with hundreds of files.
 - A CSV of 200 MB or more, a workbook with a password, and a scanned PDF. The largest file tested in Copilot is a 63 MB workbook. Which Python modules the code area has is not known: `can_read.py` with no file prints the list. Run it once on each model and record the result in the table above.

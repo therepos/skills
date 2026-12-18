@@ -43,7 +43,7 @@ Add to this list as decisions are made. Latest first.
 10. Every piece of work ends with Verified and Not verified.
 11. Anything the team must act on names the file, tab and cell.
 12. Do not change the team's master files, the client's request list or another chat's output. Proposals go in your own output. Results for a workpaper go into a copy, filled by the ia-record skill, with its fill log.
-13. Rows for the Log are added, never edited. Correct a row by adding a new one that refers to it.
+13. Rows for the Log are added, never edited. Correct a row by adding a new one that refers to it. Only the planner writes the Log: it adds each chat's rows to a copy and the user uploads it.
 14. Use your own numbering prefix.
 15. Saved emails are read with code. Code output is shown as printed.
 16. Outputs for people are written neutrally and name no tools.
