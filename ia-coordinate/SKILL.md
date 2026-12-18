@@ -38,11 +38,15 @@ Each chat hands back one output of its own and nothing else. Where the output is
 - No two chats write to the same output. No chat edits the team's master file, the client's request list or another chat's output.
 - Give each chat a name and a numbering prefix so two chats never use the same number. The planner is P. Analyst chats are A1, A2 and so on. Reviewer chats are R1, R2 and so on. Rows from analyst 3 are numbered A3-01, A3-02.
 - Put mechanical work (extraction, counting, matching, coverage checks) in analyst chats. Keep judgment (is this a finding, is this request needed, what does it mean) with the planner.
-- Analyst chats and reviewer chats run on different named models, so a review is independent of the work.
+- Every chat has a named model, taken from the table in section 5 of the Rules. Analyst chats and reviewer chats run on different named models, so a review is independent of the work. The planner and any chat that runs a script use the model the Rules give for scripts. If the Rules name no models, ask the user once which named models they can pick, and have the table filled in before writing prompts.
 
 ## Step 3: Write the prompts
 
-Label every prompt with its destination. A prompt pasted into the wrong chat wastes a round.
+Label every prompt with its destination. A prompt pasted into the wrong chat, or into the right chat on the wrong model, wastes a round. Above each code block put one line, outside the block:
+
+    For Analyst 1 | agent: IA Analyst | model: <named model from the Rules> | new chat
+
+Say "new chat" or "the existing chat". Never write "Auto", "the default" or "any model".
 
 Analyst prompt:
 
@@ -172,12 +176,13 @@ Last, whenever the user has something to carry or do, end with "Do next": number
 ```
 Do next
 1. Upload Log.xlsx to the job folder and choose Replace.
-2. Paste "For Analyst 1" into the Analyst 1 chat.
-3. Paste "For Reviewer 1" into a new IA Reviewer chat, on the other model.
+2. Open a new IA Analyst chat. Pick <analyst model>. Paste "For Analyst 1".
+3. Open a new IA Reviewer chat. Pick <reviewer model>. Paste "For Reviewer 1".
 4. When each one ends with its report, paste the whole reply here with the Log's link.
 Waiting on: Analyst 2 (tests 4 to 6).
 ```
 
+- A step that opens a chat names the agent and the model to pick, by name. A step in an existing chat names the chat only.
 - A step that can run at the same time as another says so. A step that must wait says what it waits for.
 - "Waiting on" lists every chat that has not reported, so nothing is forgotten when the user comes back.
 - If nothing is needed from the user, say "Nothing for you to do until [event]".

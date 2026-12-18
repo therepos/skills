@@ -52,14 +52,17 @@ Add to this list as decisions are made. Latest first.
 
 ## 5. Names and numbering
 
-| Chat | Agent | Block | Prefix |
-|---|---|---|---|
-| Planner | IA Planner | plan, decisions, re-checks | P |
-| Analyst 1 | IA Analyst | [tabs or tests] | A1 |
-| Analyst 2 | IA Analyst | [tabs or tests] | A2 |
-| Reviewer: [subject] | IA Reviewer | [one check] | R1 |
+| Chat | Agent | Model to pick in the chat | Block | Prefix |
+|---|---|---|---|---|
+| Planner | IA Planner | GPT-6.2 Sol | plan, decisions, re-checks | P |
+| Analyst 1 | IA Analyst | GPT-6.2 Sol | [tabs or tests] | A1 |
+| Analyst 2 | IA Analyst | GPT-6.2 Sol | [tabs or tests] | A2 |
+| Reviewer: [subject] | IA Reviewer | Opus 5.5 | [one check] | R1 |
 
-Analyst chats and reviewer chats run on different named models.
+Pick the named model in the chat before the first message. Never Auto. Change this table if the job uses other models, and keep three things true:
+- The planner, and any chat that runs a script, is on the model that runs scripts as shipped (GPT-6.2 Sol when tested on 18 December 2026).
+- A reviewer chat is on a different model from the chat whose work it checks.
+- A chat stays on one model from start to end. To change model, start a new chat.
 
 ## 6. Personal and sensitive data
 

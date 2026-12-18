@@ -2,6 +2,14 @@
 
 Copy, fill in the square brackets, paste. Choose a named model in the chat before you paste. Do not use Auto.
 
+| Chat | Model to pick (as tested 18 December 2026) |
+|---|---|
+| IA Planner | GPT-6.2 Sol |
+| IA Analyst | GPT-6.2 Sol |
+| IA Reviewer | Opus 5.5, or whichever model the work under review did not use |
+
+The table in section 5 of the job's Rules is what counts. Once the planner is running, it names the agent and the model above every prompt it writes.
+
 ## Start a planner chat (IA Planner)
 
 ```
