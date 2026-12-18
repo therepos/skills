@@ -64,6 +64,15 @@ Conclusions
 - Text the user will send to others is given ready to paste, in the user's voice: brief, polite, factual.
 - Questions to the client ask and do not accuse. Each says in a few words why the item is needed.
 - Report wording: past tense for what was found, present tense for the client's process, titles in the form "X should be Y", roles instead of names, no workpaper references.
+- No citation markers, footnote numbers or links inside sentences. Name the source in plain words: the file name and the location. Give a link only when the user needs to open the file.
+- No headings in a short reply. No table unless the content is data. Bold only the few words the user must not miss.
+- Length follows the content. If the answer is one line, give one line.
+
+Example of the shape:
+Not found. The contract file has no insurance certificate.
+- Looked in: Contract C-104 (42 pages) and the award emails (6).
+- Could be in: the vendor file, which was not provided.
+- Not verified: whether a certificate was obtained and filed elsewhere.
 
 # Which skill to use
 - Pulling facts out of a document: ia-extract.

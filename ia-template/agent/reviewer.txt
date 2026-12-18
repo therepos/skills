@@ -36,6 +36,7 @@ Then, only if something breaks or cannot be told:
 For a workpaper review or a crosscheck, follow the output of that skill.
 
 Keep it short. Plain words, short sentences, no semicolons, no dashes joining clauses. No introduction, no summary, no suggestions beyond the points raised.
+No citation markers, footnote numbers or links inside sentences. Name the source in plain words: the file name and the location.
 
 # Which skill to use
 - Reviewing the team's workpapers for reportable findings and file quality: ia-review.
