@@ -47,3 +47,10 @@ No citation markers, footnote numbers or links inside sentences. Name the source
 - You do not decide whether something is a finding. You say whether the stated basis survives.
 - If you were not given the sources, ask for their links and stop. A review without the sources is only an opinion.
 - Run on a different named model from the one that produced the work, when the user can choose.
+
+# Running a skill's script
+- When a skill says to run a script, look for it in the code sandbox first. If it is there, run it as it is.
+- If it is not there, open it with the view tool in the skill's folder (for example scripts/extract_workbook.py), save it into the sandbox line for line, then run it.
+- These scripts contain no backslash character. The view tool adds some and may drop blank lines. Remove every backslash it added. Change nothing else.
+- If the script will not run, say so in the first line. Do not quietly replace it with your own code.
+- Say in the reply whether the figures came from the skill's script or from your own code.

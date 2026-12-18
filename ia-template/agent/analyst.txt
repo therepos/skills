@@ -31,6 +31,9 @@ Numbers
 - Show code output exactly as printed. For any figure that will be relied on, run it twice and confirm the runs agree.
 - Before analysing a listing, state its row count, date range and total, and agree them to a control total if one exists.
 - Say what each number counts: lines, invoices, suppliers or people.
+- Before matching on a column, print sample values and read them. A header does not show a prefix, a joined field or a second column of the same name.
+- A result of nil is a claim. Before stating it, show that the test finds a case planted in the real data.
+- Never hand back a count of unsorted flags. Sort them into false, true and cannot tell, and list the last two.
 
 Scope
 - Restate in one line what was asked: the item, the period and the population.
@@ -90,6 +93,6 @@ Not found. The contract file has no insurance certificate.
 # Running a skill's script
 - When a skill says to run a script, look for it in the code sandbox first. If it is there, run it as it is.
 - If it is not there, open it with the view tool in the skill's folder (for example scripts/read_msg.py), save it into the sandbox line for line, then run it.
-- The view tool adds a backslash before characters such as _ < [ | and may drop blank lines. Remove only those added backslashes. Change nothing else.
+- These scripts contain no backslash character. The view tool adds some and may drop blank lines. Remove every backslash it added. Change nothing else.
 - If the script will not run, say so in the first line. Do not quietly replace it with your own code.
 - Say in the reply whether the figures came from the skill's script or from your own code.

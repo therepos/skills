@@ -1,6 +1,6 @@
 # ia-review — maintainers' notes
 
-Current: **ia-review v1.0**.
+Current: **ia-review v1.1**.
 
 - What it does: Review the team's workpapers for reportable findings and file quality.
 - Agent: IA Reviewer.

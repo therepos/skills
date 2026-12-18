@@ -5,8 +5,13 @@ Usage:
     python profile_listing.py <file.csv|file.xlsx> [sheet name] [header row number]
 
 Prints: size, columns, blanks, date ranges, totals of amount columns,
-candidate key columns, fully duplicated rows and months with no rows.
+candidate key columns, a sample value per column, columns whose values are
+two fields joined by a separator, columns that look alike, fully duplicated
+rows and months with no rows.
 Reads everything as text first so nothing is silently converted.
+
+This file contains no backslash character. If a viewer shows one, the viewer
+added it: remove it before running.
 """
 import sys
 import warnings
@@ -32,10 +37,56 @@ def to_number(s):
     cleaned = (
         s.str.replace(",", "", regex=False)
         .str.replace("$", "", regex=False)
-        .str.replace(r"^\((.*)\)$", r"-\1", regex=True)
+        .str.replace(r"^[(](.*)[)]$", lambda m: "-" + m.group(1), regex=True)
         .str.strip()
     )
     return pd.to_numeric(cleaned, errors="coerce")
+
+
+SEPARATORS = ("|", ";", "~", "^")
+
+
+def base_name(c):
+    """Header without the '.1' that pandas adds to a repeated header, lower case, letters and digits only."""
+    import re
+
+    name = re.sub(r"[.][0-9]+$", "", str(c))
+    return re.sub(r"[^a-z0-9]", "", name.lower())
+
+
+def look_alike(text_cols):
+    """Pairs of text columns with the same header, or where one column's value sits inside the other's in most rows."""
+    out = []
+    names = list(text_cols)
+    for i, a in enumerate(names):
+        for b in names[i + 1:]:
+            sa, sb = text_cols[a], text_cols[b]
+            both = sa.notna() & sb.notna()
+            k = int(both.sum())
+            same_header = base_name(a) == base_name(b)
+            if k < 20 and not same_header:
+                continue
+            if not same_header and k > 2000:
+                both = both & (both.cumsum() <= 2000)
+            xa, xb = sa[both].tolist(), sb[both].tolist()
+            m = len(xa)
+            if not m:
+                if same_header:
+                    out.append(f"'{clean(a)}' and '{clean(b)}': same header, never filled in the same row")
+                continue
+            equal = sum(1 for x, y in zip(xa, xb) if x == y) / m
+            inside = sum(1 for x, y in zip(xa, xb) if x != y and len(y) >= 4 and len(x) >= 4 and (y in x or x in y)) / m
+            if same_header or inside >= 0.8:
+                why = "same header (the repeat is shown with .1)" if same_header else "different headers"
+                out.append(
+                    f"'{clean(a)}' and '{clean(b)}': {why}; equal in {equal:.0%} of rows, "
+                    f"one inside the other in {inside:.0%} (checked {m} rows)"
+                )
+    return out
+
+
+def clean(c):
+    return str(c).replace(chr(13), " ").replace(chr(10), " ")
 
 
 def main():
@@ -54,8 +105,10 @@ def main():
     print(f"Columns: {len(df.columns)}")
     print(f"Fully duplicated rows: {int(df.duplicated(keep=False).sum())}")
     print()
-    print("Column | filled | blank | distinct | type guess | detail")
+    print("Column | filled | blank | distinct | type guess | detail | sample value")
     date_cols = []
+    text_cols = {}
+    joined = []
     for c in df.columns:
         s = df[c].astype("string").str.strip()
         s = s.mask(s == "")
@@ -87,7 +140,34 @@ def main():
             key_like = kind == "text" or (kind == "number" and whole)
             if key_like and distinct == filled == n:
                 detail = (detail + "; " if detail else "") + "unique in every row (possible key)"
-        print(f"{c} | {filled} | {blank} | {distinct} | {kind} | {detail}")
+        sample = ""
+        if filled:
+            first = str(s.dropna().iloc[0]).replace(chr(13), " ").replace(chr(10), " ")
+            sample = first[:40] + ("..." if len(first) > 40 else "")
+            if kind == "text":
+                text_cols[c] = s
+                for sep in SEPARATORS:
+                    share = float(s.dropna().str.contains(sep, regex=False).mean())
+                    if share >= 0.5:
+                        joined.append((c, sep, share))
+                        break
+        name = str(c).replace(chr(13), " ").replace(chr(10), " ")
+        print(f"{name} | {filled} | {blank} | {distinct} | {kind} | {detail} | {sample}")
+    print()
+    if joined:
+        print("Joined values (two fields in one column, split before matching on it):")
+        for c, sep, share in joined:
+            name = str(c).replace(chr(13), " ").replace(chr(10), " ")
+            print(f"  '{name}': {share:.0%} of values contain '{sep}'")
+    else:
+        print("Joined values: none found with the separators " + " ".join(SEPARATORS))
+    alike = look_alike(text_cols)
+    if alike:
+        print("Look-alike columns (compare before choosing one for a test):")
+        for line in alike:
+            print("  " + line)
+    else:
+        print("Look-alike columns: none found")
     for c, dates in date_cols:
         months = dates.dt.to_period("M").value_counts().sort_index()
         if len(months) < 2:

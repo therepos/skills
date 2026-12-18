@@ -10,6 +10,9 @@ Usage:
 Prints the sender, recipients, sent time, subject, attachment names, the number
 of earlier emails quoted in the body, and the body text. It reports what the
 file holds. It never builds or guesses an address.
+
+This file contains no backslash character. If a viewer shows one, the viewer
+added it: remove it before running.
 """
 import datetime
 import html
@@ -22,12 +25,15 @@ try:
 except ImportError:
     raise SystemExit("olefile is not installed. Say so to the user. Do not guess the header fields.")
 
+TAB, LF, CR, NUL = chr(9), chr(10), chr(13), chr(0)
+WS = "[ " + TAB + LF + chr(11) + chr(12) + CR + "]"  # any white space
+
 
 def text_prop(ole, base, pid):
     for suffix, enc in (("001F", "utf-16-le"), ("001E", "cp1252")):
         name = f"{base}__substg1.0_{pid}{suffix}"
         if ole.exists(name):
-            return ole.openstream(name).read().decode(enc, "replace").rstrip("\x00")
+            return ole.openstream(name).read().decode(enc, "replace").rstrip(NUL)
     return None
 
 
@@ -102,17 +108,17 @@ def main():
                 continue
         else:
             html_text = raw.decode("cp1252", "replace")
-        html_text = re.sub(r"(?is)<(style|script|head).*?</\1>", "", html_text)
-        html_text = re.sub(r"(?i)<br[^>]*>|</p>|</div>|</tr>|</li>", "\n", html_text)
+        html_text = re.sub(r"(?is)<(?P<tag>style|script|head).*?</(?P=tag)>", "", html_text)
+        html_text = re.sub(r"(?i)<br[^>]*>|</p>|</div>|</tr>|</li>", LF, html_text)
         html_text = re.sub(r"(?i)</td>", " | ", html_text)
         body = html.unescape(re.sub(r"<[^>]+>", "", html_text))
-        body = re.sub(r"[ \t\xa0]+", " ", body)
-        body = re.sub(r"\n\s*\n+", "\n", body)
+        body = re.sub("[ " + TAB + chr(160) + "]+", " ", body)
+        body = re.sub(LF + WS + "*" + LF + "+", LF, body)
         print("Body source: HTML part of the file (formatting removed).")
     if body is None:
         print("Body: not readable by this script. Read the body another way and say so.")
     else:
-        earlier = len(re.findall(r"(?im)^\s*(From|De|Von)\s*:\s", body))
+        earlier = len(re.findall("(?im)^" + WS + "*(From|De|Von)" + WS + "*:" + WS, body))
         print(f"Earlier emails quoted in the body (lines starting 'From:'): {earlier}")
         print("---- Body ----")
         print(body.strip())

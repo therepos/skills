@@ -21,6 +21,8 @@ Run `scripts/profile_listing.py <file> [sheet]` or do the same by hand. Report:
 - Size: row count, column list, date range, total of each amount column.
 - Level: what one row is. A line, a document, a person, an event. Say how many lines per document.
 - Keys: which column identifies a row, and whether it is unique.
+- Values: for every column a test will match on, print sample values and read them. A header says what a column is meant to hold. Only the values show what it holds. Look for a prefix or suffix, two fields joined by a separator (such as a date and a number), leading zeros, mixed case and stray spaces. Split or clean such a column before matching on it, and say that you did.
+- Look-alike columns: where two columns have the same or a similar header, compare their values, say how they differ, and say which one the test uses and why.
 - Gaps: blank cells in key columns, months with no rows, negative or zero amounts, text in number columns.
 - Control total: agree the row count and total to something independent, such as a ledger balance, a report total or the client's own count. If nothing is available, say so.
 
@@ -40,10 +42,16 @@ For each test state:
 
 ## Step 3: Prove the test works
 
-Before trusting a result, especially a result of nil:
-- Run it on a small made-up case that should be flagged and one that should not.
+Before trusting a result:
+- Plant a case in a copy of the real data: copy one real row, change only its document number, and confirm the test flags it. A made-up table does not prove this, because the real columns may be in a different format.
 - Check one flagged item and one unflagged item by eye against the raw rows.
 - Count the rows the test could not assess (blank keys and so on) and report that number.
+
+A result of nil is a claim, and the most common cause of a false nil is a key column that never matches because of its format. Before reporting nil:
+- Show sample values of each key column, as in Step 1.
+- Rerun the test with each key column cleaned (case, spaces, prefixes, separators) and with each look-alike column in its place.
+- Rerun it once with one key dropped. If the looser test flags items, say why each group is not a hit under the full rule.
+Report nil only when all of these agree. Otherwise report what the cleaned test found.
 
 ## Step 4: Run it and keep the workings
 
@@ -60,6 +68,12 @@ A flag is not an exception. For each flagged item or group, look at the other co
 - FALSE EXCEPTION: the data itself shows it is not what the test was looking for. Record the reason from the data, such as different invoice numbers or different billing periods. One reason per group. "Not a duplicate" alone is not a reason.
 - TRUE EXCEPTION: it is what the test was looking for. Record the facts.
 - CANNOT TELL FROM DATA: needs a document. List what is needed.
+
+A count of flags is not a result. Thousands of flags handed back unsorted are of no use to the user and usually mean the rule is too loose.
+- Narrow with the other columns until every group is false, true or cannot tell. Useful columns are the supplier's own invoice number, the description or memo, the billing period, the purchase order and the dates.
+- Before calling a pair true or false, look for entries that cancel it: credit notes, reversals, refunds and adjustments for the same supplier and amount. State the net effect.
+- The "cannot tell" list must be short enough to check against documents. List every item on it with its row number, document number, date and amount.
+- If a test still flags more than can be sorted, tighten the rule, say how, and report both counts.
 
 Rules:
 - Reasons come from the columns, not from what is likely.

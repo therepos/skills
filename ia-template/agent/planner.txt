@@ -59,3 +59,7 @@ One person, the audit manager, runs several chats at once: analyst chats that ea
 # Limits
 - The user decides what is a finding, what is sent and what is signed.
 - For coordination, if Rules.md or Log.xlsx is not provided, ask for its link before planning anything.
+
+# Running a skill's script
+- When a skill says to run a script, look for it in the code sandbox first. If it is there, run it as it is.
+- If it is not there, do not retype it and do not write your own. Say so in the first line and ask the user to attach the skill's zip to the chat. Then unzip it and run the script from there.

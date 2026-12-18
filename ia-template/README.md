@@ -43,7 +43,7 @@ In the chat, choose a named model each time. Use one model for the analyst and a
 
 ## What Copilot can and cannot do
 
-Tested in Copilot Chat and in a bare Agent Builder agent on 18 December 2026.
+Tested in Copilot Chat, in a bare Agent Builder agent and in IA Analyst on 18 December 2026.
 
 | Capability | Result | What the agents do about it |
 |---|---|---|
@@ -55,6 +55,10 @@ Tested in Copilot Chat and in a bare Agent Builder agent on 18 December 2026.
 | Save or add to a file in SharePoint | Does not work | The chat hands back rows. The user pastes them into `Log.xlsx` |
 | Sender and sent time of a saved email by plain reading | Unreliable. Three settings gave three answers, one with an address that is not in the file | `ia-extract` reads emails with a script |
 | Stay inside the Knowledge folder | Not strictly. It searched the whole site | Instructions say to use only files of the job |
+| Upload the skill zips to an agent | Works. Seven zips accepted for IA Analyst | Upload each zip as it is |
+| Run a skill's script, GPT model | Works. The script is in the code area and ran as shipped | Run it as it is |
+| Run a skill's script, Opus model | Not directly. The code area cannot see the skill folder. The view tool can open the script but adds backslashes | The agent copies the script into the code area. Analyst and reviewer scripts hold no backslash, so every one it sees is removed. Planner scripts are too long to copy: attach the skill zip to the chat |
+| Data test over a full listing | Profile exact. First duplicate test wrongly reported nil because it matched on a joined column | `ia-analyse` 1.1: read values before matching, prove a nil result, sort the flags |
 
 ## Updating
 

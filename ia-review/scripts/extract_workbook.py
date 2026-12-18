@@ -9,9 +9,15 @@ Extract everything an auditor needs from an Excel audit workpaper:
 
 Usage: python extract_workbook.py <workbook.xlsx> <out_dir>
 Requires: openpyxl, Pillow. No network.
+
+This file contains no backslash character. If a viewer shows one, the viewer
+added it: remove it before running.
 """
 import sys, os, re, zipfile
 from collections import defaultdict
+
+TAB, LF, CR = chr(9), chr(10), chr(13)
+WS = "[ " + TAB + LF + chr(11) + chr(12) + CR + "]"  # any white space
 
 def main(path, out):
     os.makedirs(out, exist_ok=True)
@@ -21,11 +27,11 @@ def main(path, out):
     wb = openpyxl.load_workbook(path, data_only=True)
     with open(os.path.join(out, "cells.txt"), "w", encoding="utf-8") as f:
         for ws in wb.worksheets:
-            f.write(f"\n===== SHEET {ws.title!r} dims={ws.dimensions}\n")
+            f.write(LF + f"===== SHEET {ws.title!r} dims={ws.dimensions}" + LF)
             for row in ws.iter_rows():
-                vals = [(c.coordinate, str(c.value).replace("\n", " | ")) for c in row if c.value is not None]
+                vals = [(c.coordinate, str(c.value).replace(LF, " | ")) for c in row if c.value is not None]
                 if vals:
-                    f.write(str(vals) + "\n")
+                    f.write(str(vals) + LF)
 
     z = zipfile.ZipFile(path)
     names = z.namelist()
@@ -45,7 +51,7 @@ def main(path, out):
         return d
 
     wbxml = z.read("xl/workbook.xml").decode("utf-8", "ignore")
-    sheets = re.findall(r'<sheet [^>]*name="([^"]+)"[^>]*r:id="(rId\d+)"', wbxml)
+    sheets = re.findall(r'<sheet [^>]*name="([^"]+)"[^>]*r:id="(rId[0-9]+)"', wbxml)
     wbrels = rels("xl/_rels/workbook.xml.rels")
     per_sheet = defaultdict(list)
     lines = []
@@ -59,36 +65,36 @@ def main(path, out):
             drels = rels(f"xl/drawings/_rels/{dname}.rels")
             dx = z.read(f"xl/drawings/{dname}").decode("utf-8", "ignore")
             for anc in re.findall(r"<xdr:(?:twoCellAnchor|oneCellAnchor|absoluteAnchor).*?</xdr:(?:twoCellAnchor|oneCellAnchor|absoluteAnchor)>", dx, re.S):
-                emb = re.search(r'r:embed="(rId\d+)"', anc)
+                emb = re.search(r'r:embed="(rId[0-9]+)"', anc)
                 if not emb: continue
                 img = os.path.basename(drels.get(emb.group(1), "?"))
-                col = re.search(r"<xdr:from><xdr:col>(\d+)</xdr:col>.*?<xdr:row>(\d+)</xdr:row>", anc, re.S)
+                col = re.search(r"<xdr:from><xdr:col>([0-9]+)</xdr:col>.*?<xdr:row>([0-9]+)</xdr:row>", anc, re.S)
                 cellref = f"row{int(col.group(2))+1} col{int(col.group(1))+1}" if col else "?"
-                lines.append(f"{sname}\tfloating\t{cellref}\t{img}")
+                lines.append(TAB.join([sname, "floating", cellref, img]))
                 per_sheet[sname].append(img)
 
     rv_rels = rels("xl/richData/_rels/richValueRel.xml.rels")
     rvrel_order = []
     if "xl/richData/richValueRel.xml" in names:
-        rvrel_order = re.findall(r'r:id="(rId\d+)"', z.read("xl/richData/richValueRel.xml").decode("utf-8", "ignore"))
+        rvrel_order = re.findall(r'r:id="(rId[0-9]+)"', z.read("xl/richData/richValueRel.xml").decode("utf-8", "ignore"))
     rv_index = []
     if "xl/richData/rdrichvalue.xml" in names:
-        rv_index = re.findall(r"<rv [^>]*>\s*<v>(\d+)</v>", z.read("xl/richData/rdrichvalue.xml").decode("utf-8", "ignore"))
+        rv_index = re.findall("<rv [^>]*>" + WS + "*<v>([0-9]+)</v>", z.read("xl/richData/rdrichvalue.xml").decode("utf-8", "ignore"))
     for sname, rid in sheets:
         sfile = os.path.basename(wbrels.get(rid, ""))
         sx = z.read(f"xl/worksheets/{sfile}").decode("utf-8", "ignore") if f"xl/worksheets/{sfile}" in names else ""
-        for cref, vm in re.findall(r'<c r="([A-Z]+\d+)"[^>]*vm="(\d+)"', sx):
+        for cref, vm in re.findall(r'<c r="([A-Z]+[0-9]+)"[^>]*vm="([0-9]+)"', sx):
             img = "?"
             try:
                 relidx = int(rv_index[int(vm) - 1])
                 img = os.path.basename(rv_rels.get(rvrel_order[relidx], "?"))
             except Exception:
                 pass
-            lines.append(f"{sname}\tin-cell (shows as #VALUE!)\t{cref}\t{img}")
+            lines.append(TAB.join([sname, "in-cell (shows as #VALUE!)", cref, img]))
             per_sheet[sname].append(img)
 
     with open(os.path.join(out, "image_map.txt"), "w") as f:
-        f.write("sheet\tkind\tcell\tfile\n" + "\n".join(lines) + "\n")
+        f.write(TAB.join(["sheet", "kind", "cell", "file"]) + LF + LF.join(lines) + LF)
 
     for sname, imgs in per_sheet.items():
         ims = []
@@ -107,7 +113,9 @@ def main(path, out):
             m.paste(im, (0, y)); y += im.size[1] + 12
         safe = re.sub(r"[^A-Za-z0-9]+", "_", sname).strip("_")
         m.save(os.path.join(out, f"montage_{safe}.png"))
-    print(f"cells -> {out}/cells.txt\nimage map -> {out}/image_map.txt ({len(lines)} images placed)\nmontages -> {out}/montage_*.png")
+    print(f"cells -> {out}/cells.txt")
+    print(f"image map -> {out}/image_map.txt ({len(lines)} images placed)")
+    print(f"montages -> {out}/montage_*.png")
 
 if __name__ == "__main__":
     if len(sys.argv) < 3:
