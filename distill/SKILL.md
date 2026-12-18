@@ -19,7 +19,7 @@ If it is unclear which file, ask once.
 
 ## 2. Respect protected files
 
-Read each target for an update rule: a line starting `Updates:` (e.g. `Updates: only via /awp-learn`), or any
+Read each target for an update rule: a line starting `Updates:` (e.g. `Updates: only via /ia-learn`), or any
 statement that the file may only change through a named command or process (e.g. "never edit SKILL.md by hand").
 - Protected: do not edit it. List its lessons as a short block ready to pass to that command, and tell the
   user to run it.

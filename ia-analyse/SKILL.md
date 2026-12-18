@@ -1,0 +1,94 @@
+---
+name: ia-analyse
+description: Run audit tests over a whole listing or data set, such as payments, invoices, purchase orders, vendor master, user access, payroll, claims, grants, journals or transactions. Use this whenever the user asks to analyse, match, reconcile, count, filter or find duplicates, splits, late items, outliers, gaps, round amounts or items outside a rule across a full population, asks to check or explain a result from such a test, or shares a large spreadsheet or CSV and asks what it shows.
+---
+
+# Data analytics
+
+A full-population test is only as good as the data it runs on and the logic it uses. The count at the end is the easy part. The work is in knowing what the data is, proving the test does what it says, and sorting flagged items into false alarms and real exceptions with a reason for each.
+
+All counting, matching and arithmetic is done in code or spreadsheet formulas. Nothing is estimated.
+
+## Step 0: Follow the engagement's own work programme
+
+If the engagement has a data analytics plan or a workpaper tab for this test, that is the design. Use its test definition and add your working columns to the right of its listing. Record the result in the wording and place its summary uses. If the plan has a gap, say so as a review point. If there is no plan for this test, define the test yourself in Step 2 and say that you did. Never restyle or rebuild the team's workbook.
+
+## Step 1: Profile the data before testing it
+
+Run `scripts/profile_listing.py <file> [sheet]` or do the same by hand. Report:
+
+- Source: the system and report name, who provided it, when it was extracted, and the period it covers. The extraction date matters. A listing is a picture of one moment.
+- Size: row count, column list, date range, total of each amount column.
+- Level: what one row is. A line, a document, a person, an event. Say how many lines per document.
+- Keys: which column identifies a row, and whether it is unique.
+- Gaps: blank cells in key columns, months with no rows, negative or zero amounts, text in number columns.
+- Control total: agree the row count and total to something independent, such as a ledger balance, a report total or the client's own count. If nothing is available, say so.
+
+Do not start testing until this is written down. Many false results come from a row being a line when it was assumed to be a document, or from a period that is shorter than assumed.
+
+## Step 2: Write the test as a rule
+
+State each test in one sentence that someone could program:
+
+"Flag a pair of rows when the supplier ID, the supplier's invoice number and the amount are the same and the document numbers differ."
+
+For each test state:
+- the columns used,
+- the level it runs at (line or document),
+- what counts as a match (exact, ignoring case and spaces, within a tolerance),
+- what it will not catch. Every test has a blind spot, such as rows with a blank key.
+
+## Step 3: Prove the test works
+
+Before trusting a result, especially a result of nil:
+- Run it on a small made-up case that should be flagged and one that should not.
+- Check one flagged item and one unflagged item by eye against the raw rows.
+- Count the rows the test could not assess (blank keys and so on) and report that number.
+
+## Step 4: Run it and keep the workings
+
+- Keep the code or the formulas. In a workbook, use formulas that recalculate, not pasted values.
+- Show the output exactly as the code printed it. Do not retype it or tidy it.
+- For any figure that will be relied on, run the code a second time and confirm the two runs agree.
+- Add test columns to the right of the original listing. Do not delete or reorder the client's rows.
+- Report the result at the right level: "18 lines, being 4 documents, being 2 pairs".
+
+## Step 5: Sort flagged items into false and real
+
+A flag is not an exception. For each flagged item or group, look at the other columns and decide:
+
+- FALSE EXCEPTION: the data itself shows it is not what the test was looking for. Record the reason from the data, such as different invoice numbers or different billing periods. One reason per group. "Not a duplicate" alone is not a reason.
+- TRUE EXCEPTION: it is what the test was looking for. Record the facts.
+- CANNOT TELL FROM DATA: needs a document. List what is needed.
+
+Rules:
+- Reasons come from the columns, not from what is likely.
+- Where many items share a pattern, state the pattern and the count, and show the check that proves all of them fit.
+- A true exception that was later corrected, or that is small, is still a true exception. Record it, with the correction. Whether it is reported is the user's decision.
+
+Take true exceptions and anything unexpected through the ia-evaluate skill. Pay attention to its family A. Extract timing, cut-off, and line against document level explain a large share of surprising results in data tests.
+
+## Step 6: Tie out
+
+- Flagged = false + true + cannot tell. Show the three numbers.
+- Rows tested + rows not assessed = rows in the population.
+- If the same figure appears in a summary, a workpaper tab and a report, all three agree.
+
+## Step 7: State the limits
+
+Say what the test did not cover: periods outside the listing, rows with blank keys, fields not provided, items that need documents. A reader must not take "no exception" to cover more than was tested.
+
+## Output
+
+1. One line: the test, the population and the result in numbers.
+2. Data profile: source, extraction date, period, rows, level, control total.
+3. Results table.
+
+| Test | Rule in one sentence | Flagged | False | True | Cannot tell | Not assessed |
+|---|---|---|---|---|---|---|
+
+4. True exceptions with document references, amounts and dates.
+5. Reasons for false exceptions, by group, with counts.
+6. Limits.
+
+Wording for a summary line when exceptions are real but not proposed as findings: "N exceptions noted. No finding proposed because [reason from the data]." Never shorten this to "no exception noted".
