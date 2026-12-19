@@ -10,6 +10,7 @@ The other skills hand back rows. Pasting hundreds of rows by hand is slow and is
 Three rules make this safe:
 - The workbook you were given is never changed. The script writes a copy.
 - Only empty cells are filled. The team's text, formulas, layout and formatting stay as they are.
+- The copy is the team's own file with only the filled cells changed. The script writes those cells inside the file and copies every other part as it is, so charts, drop-downs, data bars, comments, shapes, pictures and macros are kept. Nothing is rebuilt.
 - Every cell written has a source, and is listed in a log the team reviews.
 
 You decide what goes in which cell. That is judgment. `scripts/record.py` does the writing, the checks and the log. Never write to the workbook with your own code.
@@ -27,7 +28,6 @@ You decide what goes in which cell. That is judgment. `scripts/record.py` does t
 
 Read the header rows and find, for each result, the row of the sample and the column of the attribute. Use the sheet's own columns. Do not add columns, rows or sheets. If the sheet has no place for a result, say so and hand that result back as a row.
 
-If `show` prints a NOTE about items that cannot be kept, tell the user before going further (see "When the script stops").
 
 ## Step 2: Write the entries file
 
@@ -75,7 +75,9 @@ The script refuses: a cell that is not empty with no matching `expect`, a formul
 
 `python scripts/record.py apply <workbook> <output folder> A301.json A302.json ...`
 
-Give a folder, not a file name. The script writes `<name>_filled.xlsx` and `<name>_fill_log.xlsx`, then opens the copy again and confirms that the cells written hold their values, that every other cell is unchanged, and that the sheets and pictures are all there. It must print `VERIFY PASSED` and `FILL APPLIED`.
+Give a folder, not a file name. The script writes `<name>_filled.xlsx` and `<name>_fill_log.xlsx`. It then compares the copy with the original, part by part: every part of the file other than the filled sheets and the style list must be byte for byte the same, the filled sheets must differ only in the filled cells, and the existing styles must be unchanged. It must print `VERIFY PASSED` and `FILL APPLIED`.
+
+A filled cell keeps the look it would have had: its own format, or the row's or column's. Only the font colour changes. Excel recalculates formulas when the copy is opened, so formulas that use a filled cell show the new result, and Excel may ask to save on closing.
 
 Written cells are in blue font, so the team can see at a glance what came from the script. If the job's Rules name another colour, add `"colour": "<six hex digits>"` beside `"by"`.
 
@@ -93,7 +95,7 @@ End with Verified and Not verified. "Verified" here means the script's check of 
 
 ## When the script stops
 
-- `CANNOT BE KEPT`: the workbook holds embedded files, Excel 365 threaded comments, text boxes or shapes, EMF or WMF pictures, or slicers. A script cannot keep these when it saves. Tell the user exactly what was listed. They can remove or move the items in Excel and run again, accept the loss (`--force`), or take the results as rows. Never use `--force` on your own decision.
+- "does not number its rows" or "does not give every cell its reference": the file was written by a program other than Excel. Ask the team to open it in Excel and save it, then run again.
 - "protected with a password or old .xls format": ask for a copy saved as .xlsx with no password.
 - `VERIFY FAILED`: the copy is deleted. Report what the script printed. Do not hand over a file.
 
