@@ -30,7 +30,7 @@ def load(spec, cols):
     path, _, sheet = spec.partition("::")
     cols = [c for c in cols if c]
     if path.lower().endswith((".xlsx", ".xlsm", ".xls")):
-        df = pd.read_excel(path, sheet_name=sheet or 0, dtype=str)
+        df = pd.read_excel(path, sheet_name=sheet or 0, dtype=str).dropna(how="all")
     else:
         df = None
         for enc in ("utf-8-sig", "cp1252", "latin-1"):
@@ -49,7 +49,8 @@ def load(spec, cols):
     missing = [c for c in cols if c not in df.columns]
     if missing:
         raise SystemExit(f"{spec}: no column named {', '.join(missing)}. Columns are: " + ", ".join(str(c) for c in df.columns))
-    return df[cols].dropna(how="all")
+    # a row with a blank key still counts: only rows blank in every column of the file were left out
+    return df[cols]
 
 
 def to_number(s):

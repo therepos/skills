@@ -33,7 +33,7 @@ try:
 except ImportError:
     raise SystemExit("openpyxl is not installed. Say so to the user and stop.")
 
-VERSION = "1.2"
+VERSION = "1.3"
 LF = chr(10)
 CR = chr(13)
 ROW_SHEETS = ("Requests", "Findings", "Actions")
@@ -77,6 +77,14 @@ def open_log(path):
     with open(path, "rb") as fh:
         if fh.read(4) != bytes([0x50, 0x4B, 0x03, 0x04]):
             stop("the file is not a workbook Excel has saved as .xlsx, or it has a password.")
+    import zipfile
+    with zipfile.ZipFile(path) as z:
+        extra = sorted({n.split("/")[1] for n in z.namelist()
+                        if n.startswith(("xl/charts/", "xl/drawings/", "xl/media/", "xl/embeddings/", "xl/pivotTables/",
+                                         "xl/slicers/", "xl/threadedComments/"))})
+    if extra:
+        stop("the Log holds items this script cannot keep when it saves (" + ", ".join(extra)
+             + "). Keep the Log to plain rows: move charts, pictures, pivot tables and threaded comments to another file.")
     wb = openpyxl.load_workbook(path)
     for s in ROW_SHEETS + ("State",):
         if s not in wb.sheetnames:

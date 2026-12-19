@@ -13,10 +13,12 @@ This file contains no backslash character. If a viewer shows one, the viewer
 added it: remove it before running.
 """
 import importlib
+import logging
 import os
 import sys
 import zipfile
 
+logging.disable(logging.CRITICAL)
 LF = bytes([10])
 MODULES = [
     ("openpyxl", "workbooks (.xlsx, .xlsm)"),
@@ -175,7 +177,8 @@ def check_pdf(path):
             pages = len(reader.pages)
             chars = sum(len((reader.pages[i].extract_text() or "").strip()) for i in range(min(pages, 5)))
         except Exception as e:
-            note = (note + " " if note else "") + f"could not be opened by code ({type(e).__name__})."
+            return "PDF", "CAN READ WITH LIMITS", ((note + " " if note else "") + f"code could not open it ({type(e).__name__}): "
+                                                   "it may be damaged or protected. Try plain reading. If that fails too, ask for the file again.")
         break
     if pages is None:
         return "PDF", "CAN READ WITH LIMITS", (note + " " if note else "") + "no PDF module ran here, so read it by plain reading and state the page count you saw."
@@ -190,11 +193,17 @@ def check_text(path, size):
     if bytes([0]) in head and not head.startswith((bytes([0xFF, 0xFE]), bytes([0xFE, 0xFF]))):
         return "unknown binary file", "CANNOT READ", "the type is not recognised. Ask what it is."
     enc = "utf-8"
-    try:
-        head.decode("utf-8")
-    except UnicodeDecodeError:
-        enc = "not UTF-8 (try cp1252)"
     lines = count_lines(path)
+    if head.startswith((bytes([0xFF, 0xFE]), bytes([0xFE, 0xFF]))):
+        enc = "UTF-16 (read it with encoding utf-16)"
+        with open(path, encoding="utf-16", errors="replace") as fh:
+            lines = sum(1 for _line in fh)
+        head = head.decode("utf-16", errors="replace").encode("utf-8")
+    else:
+        try:
+            head[:-4].decode("utf-8")
+        except UnicodeDecodeError:
+            enc = "not UTF-8 (try cp1252)"
     first = head.split(LF, 1)[0]
     seps = {",": first.count(b","), "tab": first.count(bytes([9])), ";": first.count(b";"), "|": first.count(b"|")}
     sep = max(seps, key=seps.get)
@@ -237,7 +246,13 @@ def main():
     print("File | size | type found | verdict | note")
     tally = {}
     for f in files:
-        kind, verdict, note = check(f)
+        try:
+            if os.path.isdir(f):
+                kind, verdict, note = "folder", "CANNOT READ", "this is a folder. Give the files inside it."
+            else:
+                kind, verdict, note = check(f)
+        except Exception as e:
+            kind, verdict, note = "-", "CANNOT READ", f"the check itself failed ({type(e).__name__}). Treat the file as not read and say so."
         size = size_text(os.path.getsize(f)) if os.path.isfile(f) else "-"
         tally[verdict] = tally.get(verdict, 0) + 1
         print(f"{os.path.basename(f)} | {size} | {kind} | {verdict} | {note}")

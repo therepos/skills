@@ -37,7 +37,7 @@ try:
 except ImportError:
     raise SystemExit("openpyxl is not installed. Say so to the user and stop.")
 
-VERSION = "1.1"
+VERSION = "1.2"
 LF = chr(10)
 CR = chr(13)
 BLUE = "0000FF"
@@ -179,6 +179,9 @@ def load_entries(files):
             if not isinstance(e, dict):
                 stop(f"{f}: entry {i} is not an object.")
             e = dict(e)
+            if isinstance(e.get("value"), str):
+                # a cell breaks lines with a line feed only
+                e["value"] = e["value"].replace(CR + LF, LF).replace(CR, LF)
             e["_where"] = f"{os.path.basename(f)} entry {i}"
             e["_by"] = str(data["by"]).strip()
             entries.append(e)
@@ -375,6 +378,15 @@ def drop_attr(tag, name):
 
 def local_name(tag):
     return tag.rsplit("}", 1)[-1]
+
+
+def part_text(zf, name):
+    data = zf.read(name)
+    try:
+        return data.decode("utf-8")
+    except UnicodeDecodeError:
+        stop(f"part {name} of the workbook is not stored as UTF-8, so it cannot be edited safely. "
+             "Ask the team to open the workbook in Excel and save it.")
 
 
 def rel_targets(zf, rels_path, base_dir):
@@ -658,15 +670,15 @@ def write_in_place(src, dst, plan, colour):
         wb_part, styles_part, sheets = book_parts(zf)
         if not styles_part:
             stop("the workbook has no styles part. Ask for a copy saved by Excel.")
-        styles = Styles(zf.read(styles_part).decode("utf-8"), colour)
+        styles = Styles(part_text(zf, styles_part), colour)
         changed = {}
         for title, cells in edits.items():
             part = sheets.get(title)
             if not part or part not in zf.namelist():
                 stop(f"cannot find the part that holds sheet '{title}'.")
-            changed[part] = fill_sheet(zf.read(part).decode("utf-8"), cells, styles).encode("utf-8")
+            changed[part] = fill_sheet(part_text(zf, part), cells, styles).encode("utf-8")
         changed[styles_part] = styles.result().encode("utf-8")
-        changed[wb_part] = recalc_on_open(zf.read(wb_part).decode("utf-8")).encode("utf-8")
+        changed[wb_part] = recalc_on_open(part_text(zf, wb_part)).encode("utf-8")
         for name, data in changed.items():
             try:
                 ET.fromstring(data)
