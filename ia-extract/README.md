@@ -1,6 +1,6 @@
 # ia-extract — maintainers' notes
 
-Current: **ia-extract v1.3**.
+Current: **ia-extract v1.4**.
 
 - What it does: Pull facts out of evidence into a sourced table.
 - Agent: IA Analyst.

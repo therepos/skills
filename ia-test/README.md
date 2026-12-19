@@ -1,6 +1,6 @@
 # ia-test — maintainers' notes
 
-Current: **ia-test v1.1**.
+Current: **ia-test v1.2**.
 
 - What it does: Test samples against the client's own rule.
 - Agent: IA Analyst.
