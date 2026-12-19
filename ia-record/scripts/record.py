@@ -15,7 +15,8 @@ apply  writes <name>_filled.xlsx and <name>_fill_log.xlsx into the output folder
        the file and copies every other part as it is, so charts, drop-downs, data bars,
        comments, shapes and macros are kept.
 
-An entry writes one cell. The cell must be empty, or the entry must quote the
+An entry gives "value" (text or a number) or "date" (a real Excel date, written
+as YYYY-MM-DD). An entry writes one cell. The cell must be empty, or the entry must quote the
 text now in it ("expect"). A formula is never replaced. Every entry needs a source.
 
 This file contains no backslash character. If a viewer shows one, the viewer
@@ -37,13 +38,16 @@ try:
 except ImportError:
     raise SystemExit("openpyxl is not installed. Say so to the user and stop.")
 
-VERSION = "1.2"
+VERSION = "1.3"
 LF = chr(10)
 CR = chr(13)
 BLUE = "0000FF"
 CELL_RE = re.compile("^[A-Z]{1,3}[1-9][0-9]{0,6}$")
 COLOUR_RE = re.compile("^[0-9A-Fa-f]{6}$")
-FIELDS = ("sheet", "cell", "value", "source", "basis", "expect")
+FIELDS = ("sheet", "cell", "value", "date", "source", "basis", "expect")
+DATE_RE = re.compile("^([0-9]{4})-([0-9]{2})-([0-9]{2})$")
+DATE_FORMAT = "d mmm yyyy"
+DATE_IDS = set(range(14, 23)) | set(range(27, 37)) | {45, 46, 47} | set(range(50, 59))
 
 
 def stop(msg):
@@ -210,10 +214,28 @@ def check(wb, entries):
             errors.append(f"{w}: '{e.get('cell')}' is not one cell reference such as H46.")
             continue
         ws = wb[sheet]
+        if "date" in e:
+            m = DATE_RE.match(str(e.get("date") or ""))
+            when = None
+            if m and "value" not in e:
+                try:
+                    when = datetime.date(int(m.group(1)), int(m.group(2)), int(m.group(3)))
+                except ValueError:
+                    when = None
+            if when is None or when < datetime.date(1900, 3, 1):
+                errors.append(f"{w} ({sheet}!{ref}): 'date' must be a real date written as YYYY-MM-DD, from 1900-03-01, "
+                              "and the entry must not also give 'value'.")
+                continue
+            e["value"] = when
         value = e.get("value")
-        if isinstance(value, bool) or not isinstance(value, (str, int, float)) or is_blank(value):
+        if isinstance(value, datetime.date):
+            pass
+        elif isinstance(value, bool) or not isinstance(value, (str, int, float)) or is_blank(value):
             errors.append(f"{w} ({sheet}!{ref}): the value is empty or is not text or a number.")
             continue
+        elif isinstance(value, str) and DATE_RE.match(value.strip()):
+            warnings.append(f"{w} ({sheet}!{ref}): the value looks like a date but will be written as text. "
+                            "Use 'date' in place of 'value' for a real Excel date.")
         if isinstance(value, str) and (bad_chars(value) or len(value) > 32767):
             errors.append(f"{w} ({sheet}!{ref}): the value holds control characters or is longer than a cell allows.")
             continue
@@ -291,6 +313,10 @@ def safe_stem(path):
     return stem or "workbook"
 
 
+def shown(v):
+    return v.strftime("%d %b %Y") + " (date)" if isinstance(v, datetime.date) else v
+
+
 def write_log(path, source_name, plan, colour):
     wb = openpyxl.Workbook()
     ws = wb.active
@@ -305,7 +331,7 @@ def write_log(path, source_name, plan, colour):
         c = ws.cell(row=4, column=i, value=h)
         c.font = Font(name="Arial", bold=True, size=10)
     for n, (e, sheet_ws, ref, before) in enumerate(plan, 1):
-        row = [n, sheet_ws.title, ref, "" if before is None else str(before), e["value"],
+        row = [n, sheet_ws.title, ref, "" if before is None else str(before), shown(e["value"]),
                str(e["source"]), str(e.get("basis") or ""), e["_by"]]
         for i, v in enumerate(row, 1):
             c = ws.cell(row=4 + n, column=i, value=v)
@@ -468,6 +494,8 @@ class Styles:
         self.xml = xml
         self.rgb = "FF" + rgb.upper()
         self.made = {}
+        self.new_fmts = []
+        self.fmt_id = None
         self.new_fonts = []
         self.new_xfs = []
         b = find_block(xml, "fonts")
@@ -478,10 +506,34 @@ class Styles:
         self.fonts = [xml[s:e] for s, e, _t in elements(xml, b[0], "font", b[2], b[3])]
         self.xfs = [xml[s:e] for s, e, _t in elements(xml, x[0], "xf", x[2], x[3])]
 
-    def blue(self, base):
+    def is_date_format(self, xf):
+        nid = attr(xf, "numFmtId")
+        nid = int(nid) if nid and nid.isdigit() else 0
+        if nid in DATE_IDS:
+            return True
+        m = re.search("<" + re.escape(self.p) + "numFmt" + END + "[^>]*" + WS + 'numFmtId="' + str(nid) + '"[^>]*>', self.xml)
+        if not m:
+            return False
+        code = attr(m.group(0), "formatCode") or ""
+        code = re.sub("&quot;.*?&quot;", "", code)
+        while "[" in code and "]" in code[code.index("["):]:
+            i = code.index("[")
+            code = code[:i] + code[code.index("]", i) + 1:]
+        return bool(re.search("[dmyDMY]", code))
+
+    def date_format_id(self):
+        if self.fmt_id is None:
+            ids = [int(x) for x in re.findall("<" + re.escape(self.p) + "numFmt" + END + "[^>]*?" + WS + 'numFmtId="([0-9]+)"', self.xml)]
+            self.fmt_id = max(ids + [163]) + 1
+            self.new_fmts.append("<" + self.p + 'numFmt numFmtId="' + str(self.fmt_id) + '" formatCode="' + DATE_FORMAT + '"/>')
+        return self.fmt_id
+
+    def blue(self, base, date=False):
         base = base if 0 <= base < len(self.xfs) else 0
-        if base in self.made:
-            return self.made[base]
+        date = date and not self.is_date_format(self.xfs[base])
+        key = (base, date)
+        if key in self.made:
+            return self.made[key]
         xf = self.xfs[base]
         fid = attr(xf, "fontId")
         fid = int(fid) if fid and fid.isdigit() else 0
@@ -498,10 +550,12 @@ class Styles:
         self.new_fonts.append(font)
         m = re.match("<" + re.escape(p) + "xf" + END + "[^>]*>", xf)
         head = set_attr(set_attr(m.group(0), "fontId", str(new_fid)), "applyFont", "1")
+        if date:
+            head = set_attr(set_attr(head, "numFmtId", str(self.date_format_id())), "applyNumberFormat", "1")
         new_xf = head + xf[m.end():]
         idx = len(self.xfs) + len(self.new_xfs)
         self.new_xfs.append(new_xf)
-        self.made[base] = idx
+        self.made[key] = idx
         return idx
 
     def result(self):
@@ -516,10 +570,24 @@ class Styles:
             if attr(head, "count") is not None:
                 head = set_attr(head, "count", str(total + len(items)))
             xml = xml[:s] + head + xml[oe:cs] + "".join(items) + xml[cs:]
+        if self.new_fmts:
+            b = find_block(xml, "numFmts")
+            if b and b[2] != b[3]:
+                p, s, oe, cs, _e = b
+                head = xml[s:oe]
+                if attr(head, "count") is not None:
+                    head = set_attr(head, "count", str(int(attr(head, "count")) + len(self.new_fmts)))
+                xml = xml[:s] + head + xml[oe:cs] + "".join(self.new_fmts) + xml[cs:]
+            else:
+                if b:
+                    xml = xml[:b[1]] + xml[b[4]:]
+                m = re.search(PFX + "styleSheet" + END + "[^>]*>", xml)
+                xml = (xml[:m.end()] + "<" + self.p + 'numFmts count="' + str(len(self.new_fmts)) + '">'
+                       + "".join(self.new_fmts) + "</" + self.p + "numFmts>" + xml[m.end():])
         return xml
 
 
-def fill_sheet(xml, edits, styles):
+def fill_sheet(xml, edits, styles, date1904=False):
     """edits: {cell reference: value}. Returns the new sheet XML."""
     sd = find_block(xml, "sheetData")
     if not sd:
@@ -580,7 +648,10 @@ def fill_sheet(xml, edits, styles):
             else:
                 s = e = next((f[1] for f in found if f[0] > c), len(inner))
                 base = row_style if row_style is not None else col_style.get(c, 0)
-            sid = styles.blue(base)
+            is_date = isinstance(value, datetime.date)
+            sid = styles.blue(base, is_date)
+            if is_date:
+                value = (value - datetime.date(1899, 12, 30)).days - (1462 if date1904 else 0)
             if isinstance(value, (int, float)):
                 body = ' s="' + str(sid) + '"><' + p + "v>" + repr(value) + "</" + p + "v></" + p + "c>"
             else:
@@ -644,14 +715,17 @@ def strip_styles(xml):
     for name in ("fonts", "cellXfs"):
         p, s, oe, cs, _e = find_block(xml, name)
         xml = xml[:s] + drop_attr(xml[s:oe], "count") + xml[cs:]
+    b = find_block(xml, "numFmts")
+    if b:
+        xml = xml[:b[1]] + xml[b[4]:]
     return xml
 
 
 def lists_of(xml):
     out = []
-    for name, item in (("fonts", "font"), ("cellXfs", "xf")):
+    for name, item in (("fonts", "font"), ("cellXfs", "xf"), ("numFmts", "numFmt")):
         b = find_block(xml, name)
-        out.append([xml[s:e] for s, e, _t in elements(xml, b[0], item, b[2], b[3])])
+        out.append([xml[s:e] for s, e, _t in elements(xml, b[0], item, b[2], b[3])] if b else [])
     return out
 
 
@@ -671,12 +745,14 @@ def write_in_place(src, dst, plan, colour):
         if not styles_part:
             stop("the workbook has no styles part. Ask for a copy saved by Excel.")
         styles = Styles(part_text(zf, styles_part), colour)
+        pr = re.search(PFX + "workbookPr" + END + "[^>]*>", part_text(zf, wb_part))
+        date1904 = bool(pr) and attr(pr.group(0), "date1904") in ("1", "true")
         changed = {}
         for title, cells in edits.items():
             part = sheets.get(title)
             if not part or part not in zf.namelist():
                 stop(f"cannot find the part that holds sheet '{title}'.")
-            changed[part] = fill_sheet(part_text(zf, part), cells, styles).encode("utf-8")
+            changed[part] = fill_sheet(part_text(zf, part), cells, styles, date1904).encode("utf-8")
         changed[styles_part] = styles.result().encode("utf-8")
         changed[wb_part] = recalc_on_open(part_text(zf, wb_part)).encode("utf-8")
         for name, data in changed.items():
@@ -730,9 +806,10 @@ def apply(path, out_dir, files):
                     bad.append(f"sheet part {name} changed outside the filled cells")
             elif name == styles_part:
                 o, n = old.decode("utf-8"), new.decode("utf-8")
-                ofl, oxf = lists_of(o)
-                nfl, nxf = lists_of(n)
-                if strip_styles(o) != strip_styles(n) or nfl[:len(ofl)] != ofl or nxf[:len(oxf)] != oxf:
+                ofl, oxf, onf = lists_of(o)
+                nfl, nxf, nnf = lists_of(n)
+                if (strip_styles(o) != strip_styles(n) or nfl[:len(ofl)] != ofl or nxf[:len(oxf)] != oxf
+                        or nnf[:len(onf)] != onf):
                     bad.append("the existing styles changed")
             elif name == wb_part:
                 if strip_calc(old.decode("utf-8")) != strip_calc(new.decode("utf-8")):
@@ -745,11 +822,15 @@ def apply(path, out_dir, files):
             bad.append("the sheets or their order changed")
         for (title, ref), value in targets.items():
             c1, c2 = wb[title][ref], wb2[title][ref]
-            if c2.value != value:
-                bad.append(f"{title}!{ref} does not hold the value written")
+            got = c2.value
+            is_date = isinstance(value, datetime.date)
+            if is_date and isinstance(got, datetime.datetime) and got.time() == datetime.time(0):
+                got = got.date()
+            if got != value:
+                bad.append(f"{title}!{ref} does not hold the value written" + (" as a date" if is_date else ""))
             elif not (c2.font.color is not None and str(c2.font.color.rgb).upper() == want_rgb):
                 bad.append(f"{title}!{ref} is not in the fill colour")
-            elif c1.has_style and c1.number_format != c2.number_format:
+            elif c1.has_style and c1.number_format != c2.number_format and not (is_date and not c1.is_date):
                 bad.append(f"{title}!{ref} lost its own number format")
     if bad:
         os.remove(out_book)
@@ -801,6 +882,7 @@ def selftest():
         ws["E2"] = 0.5
         ws["E2"].number_format = "0.0%"
         ws["E2"].font = Font(name="Arial", size=9, bold=True)
+        ws["H2"].number_format = "dd/mm/yyyy"
         # things a rebuild would drop: a chart, a drop-down from another sheet, data bars, a note
         from openpyxl.chart import BarChart, Reference
         from openpyxl.comments import Comment
@@ -837,9 +919,12 @@ def selftest():
             {"sheet": "A301", "cell": "B10", "value": "A & B <check>", "source": "s"},
             {"sheet": "A301", "cell": "A12", "value": 7, "source": "s"},
             {"sheet": "A301", "cell": "E2", "value": 0.75, "expect": "0.5", "source": "s"},
+            {"sheet": "A301", "cell": "G2", "date": "2025-03-05", "source": "s"},
+            {"sheet": "A301", "cell": "G3", "date": "2024-02-29", "source": "s"},
+            {"sheet": "A301", "cell": "H2", "date": "2025-12-31", "source": "s"},
         ]
         (errors, warnings, plan), f = run(ok)
-        assert not errors and len(plan) == 7 and len(warnings) == 2, (errors, warnings)
+        assert not errors and len(plan) == 10 and len(warnings) == 2, (errors, warnings)
         refused = [
             ({"sheet": "A301", "cell": "D3", "value": "x", "source": "s"}, "not empty"),
             ({"sheet": "A301", "cell": "B5", "value": "x", "source": "s"}, "formula"),
@@ -849,6 +934,8 @@ def selftest():
             ({"sheet": "A999", "cell": "C3", "value": "x", "source": "s"}, "no sheet"),
             ({"sheet": "A301", "cell": "C3", "value": "=1+1", "source": "s"}, "starts with"),
             ({"sheet": "A301", "cell": "C3", "value": "a" + chr(7), "source": "s"}, "control characters"),
+            ({"sheet": "A301", "cell": "C3", "date": "2025-02-30", "source": "s"}, "real date"),
+            ({"sheet": "A301", "cell": "C3", "date": "05/03/2025", "source": "s"}, "real date"),
         ]
         for entry, word in refused:
             (errors, _w, _p), _f = run([entry])
@@ -871,6 +958,9 @@ def selftest():
         assert "A7:D7" in [str(r) for r in got.merged_cells.ranges]
         assert got["F2"].value == 48300.5 and got["B10"].value == "A & B <check>" and got["A12"].value == 7
         assert got["D2"].value.count(LF) == 1
+        assert got["G2"].value == datetime.datetime(2025, 3, 5) and got["G2"].number_format == DATE_FORMAT
+        assert got["G3"].value == datetime.datetime(2024, 2, 29)
+        assert got["H2"].value == datetime.datetime(2025, 12, 31) and got["H2"].number_format == "dd/mm/yyyy"
         e2 = got["E2"]
         assert e2.value == 0.75 and e2.number_format == "0.0%" and e2.font.b and e2.font.sz == 9 and e2.font.name == "Arial"
         assert str(e2.font.color.rgb).upper() == "FF" + BLUE
@@ -884,7 +974,7 @@ def selftest():
             assert "dataValidation" in sheet and "dataBar" in sheet
             assert "fullCalcOnLoad" in zb.read(book_parts(zb)[0]).decode("utf-8")
         log = openpyxl.load_workbook(out_log).active
-        assert log["D5"].value == "TBC" and log["E5"].value == "Yes" and log.max_row == 11
+        assert log["D5"].value == "TBC" and log["E5"].value == "Yes" and log.max_row == 14
         orig = openpyxl.load_workbook(src)["A301"]
         assert orig["C2"].value == "TBC" and orig["C3"].value is None
         with open(__file__, encoding="utf-8") as fh:

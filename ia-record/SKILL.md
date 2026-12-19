@@ -48,7 +48,8 @@ One file per sheet, named after the sheet (`A301.json`). One entry per cell.
 ```
 
 - `by`: the numbering prefix of this chat.
-- `value`: text or a number, in the sheet's own wording (Yes, No, N/A, a date as the sheet writes dates). Not a formula. A date goes in as text, exactly as you write it: it is not an Excel date, so say so if the column is sorted or calculated on.
+- `value`: text or a number, in the sheet's own wording (Yes, No, N/A). Not a formula.
+- `date`: use this in place of `value` for a date, written as `"date": "2025-03-05"` (year, month, day). It goes in as a real Excel date, so it sorts and calculates. It is shown in the cell's own date format, or as 5 Mar 2025 where the cell has none. A date and time, or a date that is part of a sentence, stays text in `value`.
 - `source`: the file and the location in it. Required. An entry with no source is refused.
 - `basis`: the fact or the quoted words behind the value. Give it for every No, every Not evidenced and every conclusion.
 - `expect`: only for a cell that holds a placeholder such as "TBC" or "Nil". Quote the text now in the cell, exactly. Without it, a filled cell is refused.
