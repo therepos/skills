@@ -64,12 +64,18 @@ def main(path, out):
             dname = os.path.basename(target)
             drels = rels(f"xl/drawings/_rels/{dname}.rels")
             dx = z.read(f"xl/drawings/{dname}").decode("utf-8", "ignore")
-            for anc in re.findall(r"<xdr:(?:twoCellAnchor|oneCellAnchor|absoluteAnchor).*?</xdr:(?:twoCellAnchor|oneCellAnchor|absoluteAnchor)>", dx, re.S):
+            for anc in re.findall(r"<(?:[A-Za-z0-9]+:)?(?:twoCellAnchor|oneCellAnchor|absoluteAnchor)\b.*?</(?:[A-Za-z0-9]+:)?(?:twoCellAnchor|oneCellAnchor|absoluteAnchor)>", dx, re.S):
                 emb = re.search(r'r:embed="(rId[0-9]+)"', anc)
                 if not emb: continue
                 img = os.path.basename(drels.get(emb.group(1), "?"))
-                col = re.search(r"<xdr:from><xdr:col>([0-9]+)</xdr:col>.*?<xdr:row>([0-9]+)</xdr:row>", anc, re.S)
-                cellref = f"row{int(col.group(2))+1} col{int(col.group(1))+1}" if col else "?"
+                col = re.search(r"<(?:[A-Za-z0-9]+:)?from>\s*<(?:[A-Za-z0-9]+:)?col>([0-9]+)</(?:[A-Za-z0-9]+:)?col>.*?<(?:[A-Za-z0-9]+:)?row>([0-9]+)</(?:[A-Za-z0-9]+:)?row>", anc, re.S)
+                cellref = "?"
+                if col:
+                    n, letters = int(col.group(1)) + 1, ""
+                    while n:
+                        n, r = divmod(n - 1, 26)
+                        letters = chr(65 + r) + letters
+                    cellref = f"{letters}{int(col.group(2))+1}"
                 lines.append(TAB.join([sname, "floating", cellref, img]))
                 per_sheet[sname].append(img)
 
