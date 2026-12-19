@@ -5,12 +5,15 @@ Usage:
     python record.py selftest
     python record.py show  <workbook.xlsx> [sheet] [first row] [last row]
     python record.py check <workbook.xlsx> <entries.json> [more.json ...]
-    python record.py apply <workbook.xlsx> <output folder> <entries.json> [more.json ...] [--force]
+    python record.py apply <workbook.xlsx> <output folder> <entries.json> [more.json ...]
 
 show   prints the sheets, or the cells of one sheet with their references.
 check  tests every entry against the workbook and writes nothing.
 apply  writes <name>_filled.xlsx and <name>_fill_log.xlsx into the output folder.
-       The workbook you were given is never changed.
+       The workbook you were given is never changed. The filled copy is the team's
+       file with only the filled cells changed: the script edits those cells inside
+       the file and copies every other part as it is, so charts, drop-downs, data bars,
+       comments, shapes and macros are kept.
 
 An entry writes one cell. The cell must be empty, or the entry must quote the
 text now in it ("expect"). A formula is never replaced. Every entry needs a source.
@@ -34,7 +37,7 @@ try:
 except ImportError:
     raise SystemExit("openpyxl is not installed. Say so to the user and stop.")
 
-VERSION = "1.0"
+VERSION = "1.1"
 LF = chr(10)
 CR = chr(13)
 BLUE = "0000FF"
@@ -90,28 +93,6 @@ def open_book(path):
     return openpyxl.load_workbook(path, keep_vba=low.endswith(".xlsm"))
 
 
-def not_kept(path):
-    """Things a script cannot keep when it saves a workbook."""
-    out = []
-    with zipfile.ZipFile(path) as z:
-        names = z.namelist()
-        if any(n.startswith("xl/embeddings/") for n in names):
-            out.append("embedded files (documents inserted as objects) would be dropped")
-        if any(n.startswith("xl/threadedComments/") for n in names):
-            out.append("Excel 365 threaded comments would become plain notes or be dropped")
-        if any(n.lower().endswith((".emf", ".wmf")) for n in names if n.startswith("xl/media/")):
-            out.append("pictures in EMF or WMF format would be dropped")
-        if any(n.startswith("xl/slicers/") for n in names):
-            out.append("slicers would be dropped")
-        shapes = 0
-        for n in names:
-            if n.startswith("xl/drawings/drawing") and n.endswith(".xml"):
-                shapes += z.read(n).count(b"<xdr:sp ")
-        if shapes:
-            out.append(f"{shapes} text boxes or shapes would be dropped")
-    return out
-
-
 def merged_map(ws):
     """cell reference -> anchor reference, for every cell inside a merged range."""
     m = {}
@@ -124,26 +105,8 @@ def merged_map(ws):
     return m
 
 
-def picture_counts(wb):
-    return {ws.title: len(getattr(ws, "_images", [])) for ws in wb.worksheets}
-
-
-def snapshot(wb):
-    snap = {}
-    for ws in wb.worksheets:
-        for row in ws.iter_rows():
-            for c in row:
-                if c.value is not None:
-                    snap[(ws.title, c.coordinate)] = c.value
-    return snap
-
-
-# ---------------------------------------------------------------- show
-
 def show(path, sheet=None, first=None, last=None):
     wb = open_book(path)
-    for line in not_kept(path):
-        print("NOTE: " + line + " if this workbook is filled by script.")
     if not sheet:
         print(f"Workbook: {os.path.basename(path)}")
         print("Sheet | state | rows | columns | filled cells | formulas | pictures")
@@ -248,6 +211,12 @@ def check(wb, entries):
         if isinstance(value, bool) or not isinstance(value, (str, int, float)) or is_blank(value):
             errors.append(f"{w} ({sheet}!{ref}): the value is empty or is not text or a number.")
             continue
+        if isinstance(value, str) and (bad_chars(value) or len(value) > 32767):
+            errors.append(f"{w} ({sheet}!{ref}): the value holds control characters or is longer than a cell allows.")
+            continue
+        if isinstance(value, float) and (value != value or value in (float("inf"), float("-inf"))):
+            errors.append(f"{w} ({sheet}!{ref}): the value is not a finite number.")
+            continue
         if isinstance(value, str) and value.lstrip().startswith("="):
             errors.append(f"{w} ({sheet}!{ref}): the value starts with '='. This script writes results, not formulas.")
             continue
@@ -345,30 +314,380 @@ def write_log(path, source_name, plan, colour):
     wb.save(path)
 
 
-def apply(path, out_dir, files, force=False):
+# ---------------------------------------------------------------- writing inside the file
+#
+# An .xlsx file is a zip of parts: one XML file per sheet, one for the styles, one per
+# chart, and so on. apply copies every part as it is, and changes only:
+#   - the sheet parts that hold a filled cell: only those cells (and the row and size hints),
+#   - the styles part: new entries added at the end for the blue font, nothing changed,
+#   - the workbook part: Excel is told to recalculate formulas when the copy is opened.
+# Charts, drop-downs, data bars, comments, shapes, pivot tables and macros are never touched.
+
+WS = "[" + chr(32) + chr(9) + chr(10) + chr(13) + "]"
+END = "(?=" + WS + "|/|>)"
+PFX = "<(([A-Za-z_][A-Za-z0-9_.-]*:)?)"
+
+
+def xml_text(s):
+    return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
+def bad_chars(s):
+    return [c for c in s if ord(c) < 32 and c not in (chr(9), LF, CR)]
+
+
+def col_number(letters):
+    n = 0
+    for ch in letters:
+        n = n * 26 + ord(ch) - 64
+    return n
+
+
+def col_letters(n):
+    s = ""
+    while n:
+        n, r = divmod(n - 1, 26)
+        s = chr(65 + r) + s
+    return s
+
+
+def split_ref(ref):
+    m = re.match("^([A-Z]+)([0-9]+)$", ref)
+    return col_number(m.group(1)), int(m.group(2))
+
+
+def attr(tag, name):
+    m = re.search(WS + name + '="([^"]*)"', tag)
+    return m.group(1) if m else None
+
+
+def set_attr(tag, name, value):
+    """Set an attribute on an opening tag, keeping everything else in it."""
+    if attr(tag, name) is not None:
+        return re.sub("(" + WS + name + ')="[^"]*"', lambda m: m.group(1) + '="' + value + '"', tag, count=1)
+    m = re.match(PFX + "[A-Za-z]+", tag)
+    return tag[: m.end()] + " " + name + '="' + value + '"' + tag[m.end():]
+
+
+def drop_attr(tag, name):
+    return re.sub(WS + name + '="[^"]*"', "", tag, count=1)
+
+
+def local_name(tag):
+    return tag.rsplit("}", 1)[-1]
+
+
+def rel_targets(zf, rels_path, base_dir):
+    """Relationship id -> (type, part name) from a .rels part."""
+    import posixpath
+    import xml.etree.ElementTree as ET
+    out = {}
+    if rels_path not in zf.namelist():
+        return out
+    for el in ET.fromstring(zf.read(rels_path)):
+        if local_name(el.tag) != "Relationship" or el.get("TargetMode") == "External":
+            continue
+        t = el.get("Target") or ""
+        part = t.lstrip("/") if t.startswith("/") else posixpath.normpath(posixpath.join(base_dir, t))
+        out[el.get("Id")] = (el.get("Type") or "", part)
+    return out
+
+
+def book_parts(zf):
+    """(workbook part, styles part, {sheet name: sheet part})."""
+    import posixpath
+    import xml.etree.ElementTree as ET
+    top = rel_targets(zf, "_rels/.rels", "")
+    wb_part = next((p for t, p in top.values() if t.endswith("/officeDocument")), "xl/workbook.xml")
+    wb_dir = posixpath.dirname(wb_part)
+    rels = rel_targets(zf, posixpath.join(wb_dir, "_rels", posixpath.basename(wb_part) + ".rels"), wb_dir)
+    styles = next((p for t, p in rels.values() if t.endswith("/styles")), None)
+    sheets = {}
+    for el in ET.fromstring(zf.read(wb_part)).iter():
+        if local_name(el.tag) != "sheet":
+            continue
+        rid = next((v for k, v in el.attrib.items() if k.startswith("{") and local_name(k) == "id"), None)
+        if rid in rels:
+            sheets[el.get("name")] = rels[rid][1]
+    return wb_part, styles, sheets
+
+
+def find_block(xml, name):
+    """(prefix, start of opening tag, end of opening tag, start of closing tag, end) of the first <name> element."""
+    m = re.search(PFX + name + END + "[^>]*>", xml)
+    if not m:
+        return None
+    p = m.group(1)
+    if m.group(0).endswith("/>"):
+        return p, m.start(), m.end(), m.end(), m.end()
+    close = "</" + p + name + ">"
+    c = xml.find(close, m.end())
+    if c < 0:
+        stop(f"the workbook's {name} part is damaged.")
+    return p, m.start(), m.end(), c, c + len(close)
+
+
+def elements(xml, p, name, start, end):
+    """[(start, end, opening tag)] of each <p:name> element between start and end. Elements do not nest."""
+    out = []
+    pat = re.compile("<" + re.escape(p) + name + END + "[^>]*>")
+    close = "</" + p + name + ">"
+    i = start
+    while True:
+        m = pat.search(xml, i, end)
+        if not m:
+            return out
+        tag = m.group(0)
+        if tag.endswith("/>"):
+            out.append((m.start(), m.end(), tag))
+            i = m.end()
+        else:
+            c = xml.find(close, m.end(), end)
+            if c < 0:
+                stop(f"a {name} element in the workbook is not closed. Ask for a copy saved by Excel.")
+            out.append((m.start(), c + len(close), tag))
+            i = c + len(close)
+
+
+class Styles:
+    """Adds 'same style, font in colour X' entries to the end of the styles part."""
+
+    def __init__(self, xml, rgb):
+        self.xml = xml
+        self.rgb = "FF" + rgb.upper()
+        self.made = {}
+        self.new_fonts = []
+        self.new_xfs = []
+        b = find_block(xml, "fonts")
+        x = find_block(xml, "cellXfs")
+        if not b or not x:
+            stop("the workbook has no font or cell style list. Ask for a copy saved by Excel.")
+        self.p = b[0]
+        self.fonts = [xml[s:e] for s, e, _t in elements(xml, b[0], "font", b[2], b[3])]
+        self.xfs = [xml[s:e] for s, e, _t in elements(xml, x[0], "xf", x[2], x[3])]
+
+    def blue(self, base):
+        base = base if 0 <= base < len(self.xfs) else 0
+        if base in self.made:
+            return self.made[base]
+        xf = self.xfs[base]
+        fid = attr(xf, "fontId")
+        fid = int(fid) if fid and fid.isdigit() else 0
+        font = self.fonts[fid] if fid < len(self.fonts) else "<" + self.p + "font/>"
+        p = self.p
+        font = re.sub("<" + re.escape(p) + "color" + END + "[^>]*?/>", "", font)
+        font = re.sub("<" + re.escape(p) + "color" + END + "[^>]*>.*?</" + re.escape(p) + "color>", "", font, flags=re.S)
+        colour = "<" + p + 'color rgb="' + self.rgb + '"/>'
+        if font.rstrip().endswith("/>") and "</" + p + "font>" not in font:
+            font = re.sub("/>$", ">" + colour + "</" + p + "font>", font.rstrip())
+        else:
+            font = font.replace("</" + p + "font>", colour + "</" + p + "font>")
+        new_fid = len(self.fonts) + len(self.new_fonts)
+        self.new_fonts.append(font)
+        m = re.match("<" + re.escape(p) + "xf" + END + "[^>]*>", xf)
+        head = set_attr(set_attr(m.group(0), "fontId", str(new_fid)), "applyFont", "1")
+        new_xf = head + xf[m.end():]
+        idx = len(self.xfs) + len(self.new_xfs)
+        self.new_xfs.append(new_xf)
+        self.made[base] = idx
+        return idx
+
+    def result(self):
+        if not self.new_xfs:
+            return self.xml
+        xml = self.xml
+        for name, items, total in (("cellXfs", self.new_xfs, len(self.xfs)), ("fonts", self.new_fonts, len(self.fonts))):
+            p, s, oe, cs, _e = find_block(xml, name)
+            head = xml[s:oe]
+            if head.endswith("/>"):
+                stop(f"the workbook's {name} list is empty. Ask for a copy saved by Excel.")
+            if attr(head, "count") is not None:
+                head = set_attr(head, "count", str(total + len(items)))
+            xml = xml[:s] + head + xml[oe:cs] + "".join(items) + xml[cs:]
+        return xml
+
+
+def fill_sheet(xml, edits, styles):
+    """edits: {cell reference: value}. Returns the new sheet XML."""
+    sd = find_block(xml, "sheetData")
+    if not sd:
+        stop("a sheet has no cell data part. Ask for a copy saved by Excel.")
+    p, s0, oe, cs, e0 = sd
+    if oe == cs and xml[s0:oe].endswith("/>"):
+        xml = xml[:s0] + "<" + p + "sheetData>" + "</" + p + "sheetData>" + xml[e0:]
+        p, s0, oe, cs, e0 = find_block(xml, "sheetData")
+    col_style = {}
+    cb = find_block(xml, "cols")
+    if cb and cb[2] != cb[3]:
+        for _s, _e, tag in elements(xml, cb[0], "col", cb[2], cb[3]):
+            st, lo, hi = attr(tag, "style"), attr(tag, "min"), attr(tag, "max")
+            if st and lo and hi:
+                for c in range(int(lo), min(int(hi), 16384) + 1):
+                    col_style[c] = int(st)
+    rows = []
+    for rs, re_, tag in elements(xml, p, "row", oe, cs):
+        r = attr(tag, "r")
+        if r is None:
+            stop("this sheet does not number its rows, so cells cannot be placed safely. Ask the team to open it in Excel and save it.")
+        rows.append((int(r), rs, re_, tag))
+    by_row = {}
+    for ref, value in edits.items():
+        c, r = split_ref(ref)
+        by_row.setdefault(r, {})[c] = (ref, value)
+    row_at = {r: (rs, re_, tag) for r, rs, re_, tag in rows}
+    nums = sorted(row_at)
+    lo_c = hi_c = lo_r = hi_r = None
+    for r in sorted(by_row, reverse=True):
+        cells = by_row[r]
+        if r in row_at:
+            rs, re_, tag = row_at[r]
+            inner = "" if tag.endswith("/>") else xml[rs + len(tag): re_ - len("</" + p + "row>")]
+            open_tag = tag[:-2].rstrip() + ">" if tag.endswith("/>") else tag
+        else:
+            rs = re_ = next((row_at[n][0] for n in nums if n > r), cs)
+            inner, open_tag = "", "<" + p + 'row r="' + str(r) + '">'
+            tag = open_tag
+        row_style = None
+        if attr(tag, "customFormat") in ("1", "true") and attr(tag, "s"):
+            row_style = int(attr(tag, "s"))
+        found = []
+        for s, e, ctag in elements(inner, p, "c", 0, len(inner)):
+            ref = attr(ctag, "r")
+            if ref is None:
+                stop("this sheet does not give every cell its reference, so cells cannot be placed safely. "
+                     "Ask the team to open it in Excel and save it.")
+            found.append((split_ref(ref)[0], s, e, ctag))
+        for c in sorted(cells, reverse=True):
+            ref, value = cells[c]
+            hit = next((f for f in found if f[0] == c), None)
+            if hit:
+                _c, s, e, ctag = hit
+                if re.search("<" + re.escape(p) + "f" + END, inner[s:e]):
+                    stop(f"{ref} holds a formula. Nothing was written.")
+                base = int(attr(ctag, "s")) if attr(ctag, "s") else 0
+            else:
+                s = e = next((f[1] for f in found if f[0] > c), len(inner))
+                base = row_style if row_style is not None else col_style.get(c, 0)
+            sid = styles.blue(base)
+            if isinstance(value, (int, float)):
+                body = ' s="' + str(sid) + '"><' + p + "v>" + repr(value) + "</" + p + "v></" + p + "c>"
+            else:
+                text = str(value)
+                keep = ' xml:space="preserve"' if text != text.strip() or LF in text else ""
+                body = (' s="' + str(sid) + '" t="inlineStr"><' + p + "is><" + p + "t" + keep + ">" + xml_text(text)
+                        + "</" + p + "t></" + p + "is></" + p + "c>")
+            inner = inner[:s] + "<" + p + 'c r="' + ref + '"' + body + inner[e:]
+            lo_c = c if lo_c is None else min(lo_c, c)
+            hi_c = c if hi_c is None else max(hi_c, c)
+        spans = attr(open_tag, "spans")
+        if spans and re.match("^[0-9]+:[0-9]+$", spans):
+            a, b = (int(x) for x in spans.split(":"))
+            open_tag = set_attr(open_tag, "spans", f"{min(a, min(cells))}:{max(b, max(cells))}")
+        xml = xml[:rs] + open_tag + inner + "</" + p + "row>" + xml[re_:]
+        lo_r = r if lo_r is None else min(lo_r, r)
+        hi_r = r if hi_r is None else max(hi_r, r)
+    dm = re.search(PFX + "dimension" + END + "[^>]*>", xml)
+    if dm and lo_r is not None:
+        ref = attr(dm.group(0), "ref") or ""
+        m = re.match("^([A-Z]+)([0-9]+)(:([A-Z]+)([0-9]+))?$", ref)
+        if m:
+            a_c, a_r = col_number(m.group(1)), int(m.group(2))
+            b_c, b_r = (col_number(m.group(4)), int(m.group(5))) if m.group(3) else (a_c, a_r)
+            new = (f"{col_letters(min(a_c, lo_c))}{min(a_r, lo_r)}:"
+                   f"{col_letters(max(b_c, hi_c))}{max(b_r, hi_r)}")
+            xml = xml[:dm.start()] + set_attr(dm.group(0), "ref", new) + xml[dm.end():]
+    return xml
+
+
+def recalc_on_open(xml):
+    m = re.search(PFX + "calcPr" + END + "[^>]*>", xml)
+    if m:
+        return xml[:m.start()] + set_attr(m.group(0), "fullCalcOnLoad", "1") + xml[m.end():]
+    p = re.search(PFX + "workbook" + END, xml).group(1)
+    at = -1
+    for name in ("sheets", "functionGroups", "externalReferences", "definedNames"):
+        b = find_block(xml, name)
+        if b:
+            at = max(at, b[4])
+    if at < 0:
+        return xml
+    return xml[:at] + "<" + p + 'calcPr fullCalcOnLoad="1"/>' + xml[at:]
+
+
+def strip_for_compare(xml, refs):
+    """A sheet part with the given cells, row size hints and the sheet size taken out, for comparing."""
+    tail = "[^>]*?(/>|>.*?</(?P=p)c>)"
+    for ref in refs:
+        xml = re.sub("<(?P<p>([A-Za-z_][A-Za-z0-9_.-]*:)?)c" + END + "[^>]*?" + WS + 'r="' + ref + '"' + tail, "", xml, flags=re.S)
+    xml = re.sub(WS + 'spans="[^"]*"', "", xml)
+    xml = re.sub(PFX + "dimension" + END + "[^>]*>", "", xml)
+    xml = re.sub("(<(?P<p>([A-Za-z_][A-Za-z0-9_.-]*:)?)(row|sheetData)" + END + "[^>]*?)/>",
+                 lambda m: m.group(1) + "></" + m.group("p") + m.group(4) + ">", xml)
+    xml = re.sub("<(?P<p>([A-Za-z_][A-Za-z0-9_.-]*:)?)row" + WS + 'r="[0-9]+"></(?P=p)row>', "", xml)
+    return xml
+
+
+def strip_styles(xml):
+    """The styles part with its font and cell style lists emptied, for comparing."""
+    for name in ("fonts", "cellXfs"):
+        p, s, oe, cs, _e = find_block(xml, name)
+        xml = xml[:s] + drop_attr(xml[s:oe], "count") + xml[cs:]
+    return xml
+
+
+def lists_of(xml):
+    out = []
+    for name, item in (("fonts", "font"), ("cellXfs", "xf")):
+        b = find_block(xml, name)
+        out.append([xml[s:e] for s, e, _t in elements(xml, b[0], item, b[2], b[3])])
+    return out
+
+
+def strip_calc(xml):
+    xml = re.sub(WS + 'fullCalcOnLoad="[^"]*"', "", xml)
+    return re.sub(PFX + "calcPr/>", "", xml)
+
+
+def write_in_place(src, dst, plan, colour):
+    """Copy src to dst part by part, changing only the filled cells. Returns the names of the parts changed."""
+    import xml.etree.ElementTree as ET
+    edits = {}
+    for e, ws, ref, _before in plan:
+        edits.setdefault(ws.title, {})[ref] = e["value"]
+    with zipfile.ZipFile(src) as zf:
+        wb_part, styles_part, sheets = book_parts(zf)
+        if not styles_part:
+            stop("the workbook has no styles part. Ask for a copy saved by Excel.")
+        styles = Styles(zf.read(styles_part).decode("utf-8"), colour)
+        changed = {}
+        for title, cells in edits.items():
+            part = sheets.get(title)
+            if not part or part not in zf.namelist():
+                stop(f"cannot find the part that holds sheet '{title}'.")
+            changed[part] = fill_sheet(zf.read(part).decode("utf-8"), cells, styles).encode("utf-8")
+        changed[styles_part] = styles.result().encode("utf-8")
+        changed[wb_part] = recalc_on_open(zf.read(wb_part).decode("utf-8")).encode("utf-8")
+        for name, data in changed.items():
+            try:
+                ET.fromstring(data)
+            except ET.ParseError as err:
+                stop(f"the edited part {name} would not be valid ({err}). Nothing was written.")
+        with zipfile.ZipFile(dst, "w") as out:
+            for info in zf.infolist():
+                data = changed.get(info.filename, zf.read(info.filename))
+                zi = zipfile.ZipInfo(info.filename, date_time=info.date_time)
+                zi.compress_type = info.compress_type
+                zi.external_attr = info.external_attr
+                out.writestr(zi, data)
+    return sorted(changed)
+
+
+def apply(path, out_dir, files):
     wb = open_book(path)
     entries, colour = load_entries(files)
     errors, warnings, plan = check(wb, entries)
     if not report_check(errors, warnings, plan):
         raise SystemExit(1)
-    lost = not_kept(path)
-    if lost and not force:
-        print("CANNOT BE KEPT - the workbook holds items a script cannot keep when it saves:")
-        for line in lost:
-            print("  " + line)
-        print("Nothing was written. Tell the user exactly what is listed. They can remove or move those items in Excel "
-              "and run again, or accept the loss. Use --force only if the user says so.")
-        raise SystemExit(1)
-    before_snap = snapshot(wb)
-    before_pics = picture_counts(wb)
-    targets = {}
-    for e, ws, ref, before in plan:
-        cell = ws[ref]
-        cell.value = e["value"]
-        f = cell.font
-        cell.font = Font(name=f.name, size=f.sz, bold=f.b, italic=f.i, underline=f.u, strike=f.strike,
-                         vertAlign=f.vertAlign, charset=f.charset, family=f.family, scheme=f.scheme, color=colour)
-        targets[(ws.title, ref)] = e["value"]
     os.makedirs(out_dir, exist_ok=True)
     stem = safe_stem(path)
     ext = ".xlsm" if path.lower().endswith(".xlsm") else ".xlsx"
@@ -376,37 +695,66 @@ def apply(path, out_dir, files, force=False):
     out_log = os.path.join(out_dir, stem + "_fill_log.xlsx")
     if os.path.abspath(out_book) == os.path.abspath(path):
         stop("the output would overwrite the workbook you were given. Choose another output folder.")
-    wb.save(out_book)
+    changed = write_in_place(path, out_book, plan, colour)
     # verify from the saved file
-    wb2 = openpyxl.load_workbook(out_book, keep_vba=ext == ".xlsm")
-    after_snap = snapshot(wb2)
     bad = []
-    for key, v in targets.items():
-        if after_snap.get(key) != v:
-            bad.append(f"{key[0]}!{key[1]} does not hold the value written")
-    others_before = {k: v for k, v in before_snap.items() if k not in targets}
-    others_after = {k: v for k, v in after_snap.items() if k not in targets}
-    if others_before != others_after:
-        diff = [k for k in set(others_before) | set(others_after) if others_before.get(k) != others_after.get(k)]
-        bad.append(f"{len(diff)} other cells changed, for example {diff[0][0]}!{diff[0][1]}")
-    if wb2.sheetnames != wb.sheetnames:
-        bad.append("the sheets or their order changed")
-    after_pics = picture_counts(wb2)
-    if after_pics != before_pics:
-        bad.append("the number of pictures changed")
+    refs_by_part = {}
+    with zipfile.ZipFile(path) as za, zipfile.ZipFile(out_book) as zb:
+        wb_part, styles_part, sheets = book_parts(za)
+        for e, ws, ref, _b in plan:
+            refs_by_part.setdefault(sheets[ws.title], set()).add(ref)
+        if za.namelist() != zb.namelist():
+            bad.append("the parts of the file changed")
+        for name in za.namelist():
+            if bad:
+                break
+            old, new = za.read(name), zb.read(name)
+            if name not in changed:
+                if old != new:
+                    bad.append(f"part {name} should be untouched and is not")
+            elif name in refs_by_part:
+                refs = refs_by_part[name]
+                if strip_for_compare(old.decode("utf-8"), refs) != strip_for_compare(new.decode("utf-8"), refs):
+                    bad.append(f"sheet part {name} changed outside the filled cells")
+            elif name == styles_part:
+                o, n = old.decode("utf-8"), new.decode("utf-8")
+                ofl, oxf = lists_of(o)
+                nfl, nxf = lists_of(n)
+                if strip_styles(o) != strip_styles(n) or nfl[:len(ofl)] != ofl or nxf[:len(oxf)] != oxf:
+                    bad.append("the existing styles changed")
+            elif name == wb_part:
+                if strip_calc(old.decode("utf-8")) != strip_calc(new.decode("utf-8")):
+                    bad.append("the workbook part changed beyond the recalculation flag")
+    targets = {(ws.title, ref): e["value"] for e, ws, ref, _b in plan}
+    want_rgb = "FF" + colour.upper()
+    if not bad:
+        wb2 = openpyxl.load_workbook(out_book, keep_vba=ext == ".xlsm")
+        if wb2.sheetnames != wb.sheetnames:
+            bad.append("the sheets or their order changed")
+        for (title, ref), value in targets.items():
+            c1, c2 = wb[title][ref], wb2[title][ref]
+            if c2.value != value:
+                bad.append(f"{title}!{ref} does not hold the value written")
+            elif not (c2.font.color is not None and str(c2.font.color.rgb).upper() == want_rgb):
+                bad.append(f"{title}!{ref} is not in the fill colour")
+            elif c1.has_style and c1.number_format != c2.number_format:
+                bad.append(f"{title}!{ref} lost its own number format")
     if bad:
         os.remove(out_book)
         print("VERIFY FAILED - the filled copy was deleted:")
-        for b in bad:
-            print("  " + b)
+        for x in bad[:20]:
+            print("  " + x)
         raise SystemExit(1)
     write_log(out_log, os.path.basename(path), plan, colour)
     replaced = sum(1 for p in plan if not is_blank(p[3]))
-    print(f"VERIFY PASSED - {len(targets)} cells written ({replaced} replaced a quoted placeholder), "
-          f"{len(others_after)} other filled cells unchanged, {sum(after_pics.values())} pictures kept.")
-    if lost:
-        print("FORCED - these were lost in the copy, as the user accepted: " + "; ".join(lost))
+    with zipfile.ZipFile(path) as a:
+        total = len(a.namelist())
+    print(f"VERIFY PASSED - {len(targets)} cells written ({replaced} replaced a quoted placeholder). "
+          f"{total - len(changed)} of {total} parts of the file are byte for byte the team's, including any charts, "
+          "drop-downs, comments and shapes. In the sheets filled, everything but the filled cells is as it was. "
+          "Existing styles are unchanged: new ones were added at the end.")
     print("Written cells are in font colour " + colour + ". The original workbook was not changed.")
+    print("Excel recalculates formulas when the copy is opened, so it may ask to save on closing.")
     print("FILL APPLIED")
     print("HAND OVER THESE FILES - in a chat, give each one as a download link, exactly like this "
           "(a bare path is not a link the user can open):")
@@ -438,6 +786,27 @@ def selftest():
         ws["B5"] = "=COUNTA(B2:B3)"
         ws.merge_cells("A7:D7")
         ws["A7"] = "Conclusion:"
+        ws["E2"] = 0.5
+        ws["E2"].number_format = "0.0%"
+        ws["E2"].font = Font(name="Arial", size=9, bold=True)
+        # things a rebuild would drop: a chart, a drop-down from another sheet, data bars, a note
+        from openpyxl.chart import BarChart, Reference
+        from openpyxl.comments import Comment
+        from openpyxl.formatting.rule import DataBarRule
+        from openpyxl.worksheet.datavalidation import DataValidation
+        lists = wb.create_sheet("Lists")
+        for i, v in enumerate(("Yes", "No", "N/A"), 1):
+            lists.cell(row=i, column=1, value=v)
+            lists.cell(row=i, column=2, value=i * 10)
+        chart = BarChart()
+        chart.add_data(Reference(lists, min_col=2, min_row=1, max_row=3))
+        lists.add_chart(chart, "D2")
+        dv = DataValidation(type="list", formula1="=Lists!$A$1:$A$3")
+        ws.add_data_validation(dv)
+        dv.add("C2:C20")
+        ws.conditional_formatting.add("A2:A3", DataBarRule(start_type="min", end_type="max", color="638EC6"))
+        ws["B2"].comment = Comment("Team note", "Reviewer")
+        ws.row_dimensions[12].height = 30
         wb.save(src)
 
         def run(entries):
@@ -452,9 +821,13 @@ def selftest():
             {"sheet": "A301", "cell": "C2", "value": "Yes", "expect": "TBC", "source": "Approval.msg, email of 5 Mar 2025"},
             {"sheet": "A301", "cell": "C3", "value": "No", "source": "Order form, page 1", "basis": "approval 5 Mar, order 3 Mar"},
             {"sheet": "A301", "cell": "D2", "value": "Approved by the Director." + LF + "Limit S$50,000.", "source": "DOA para 4.2"},
+            {"sheet": "A301", "cell": "F2", "value": 48300.5, "source": "Payment listing, row 88"},
+            {"sheet": "A301", "cell": "B10", "value": "A & B <check>", "source": "s"},
+            {"sheet": "A301", "cell": "A12", "value": 7, "source": "s"},
+            {"sheet": "A301", "cell": "E2", "value": 0.75, "expect": "0.5", "source": "s"},
         ]
         (errors, warnings, plan), f = run(ok)
-        assert not errors and len(plan) == 3 and len(warnings) == 1, (errors, warnings)
+        assert not errors and len(plan) == 7 and len(warnings) == 2, (errors, warnings)
         refused = [
             ({"sheet": "A301", "cell": "D3", "value": "x", "source": "s"}, "not empty"),
             ({"sheet": "A301", "cell": "B5", "value": "x", "source": "s"}, "formula"),
@@ -463,6 +836,7 @@ def selftest():
             ({"sheet": "A301", "cell": "C2", "value": "x", "source": "s", "expect": "Pending"}, "does not match"),
             ({"sheet": "A999", "cell": "C3", "value": "x", "source": "s"}, "no sheet"),
             ({"sheet": "A301", "cell": "C3", "value": "=1+1", "source": "s"}, "starts with"),
+            ({"sheet": "A301", "cell": "C3", "value": "a" + chr(7), "source": "s"}, "control characters"),
         ]
         for entry, word in refused:
             (errors, _w, _p), _f = run([entry])
@@ -483,8 +857,22 @@ def selftest():
         assert got["D3"].value == "Team note. Do not change." and got["B5"].value == "=COUNTA(B2:B3)"
         assert got["C2"].font.color is not None and got["C2"].font.color.rgb.endswith(BLUE)
         assert "A7:D7" in [str(r) for r in got.merged_cells.ranges]
+        assert got["F2"].value == 48300.5 and got["B10"].value == "A & B <check>" and got["A12"].value == 7
+        assert got["D2"].value.count(LF) == 1
+        e2 = got["E2"]
+        assert e2.value == 0.75 and e2.number_format == "0.0%" and e2.font.b and e2.font.sz == 9 and e2.font.name == "Arial"
+        assert str(e2.font.color.rgb).upper() == "FF" + BLUE
+        with zipfile.ZipFile(src) as za, zipfile.ZipFile(out_book) as zb:
+            charts = [n for n in za.namelist() if n.startswith("xl/charts/")]
+            assert charts and all(za.read(n) == zb.read(n) for n in charts), "chart part changed"
+            comments = [n for n in za.namelist() if "comments" in n]
+            assert comments and all(za.read(n) == zb.read(n) for n in comments), "comment part changed"
+            part = book_parts(zb)[2]["A301"]
+            sheet = zb.read(part).decode("utf-8")
+            assert "dataValidation" in sheet and "dataBar" in sheet
+            assert "fullCalcOnLoad" in zb.read(book_parts(zb)[0]).decode("utf-8")
         log = openpyxl.load_workbook(out_log).active
-        assert log["D5"].value == "TBC" and log["E5"].value == "Yes" and log.max_row == 7
+        assert log["D5"].value == "TBC" and log["E5"].value == "Yes" and log.max_row == 11
         orig = openpyxl.load_workbook(src)["A301"]
         assert orig["C2"].value == "TBC" and orig["C3"].value is None
         with open(__file__, encoding="utf-8") as fh:
@@ -495,8 +883,7 @@ def selftest():
 
 
 def main():
-    a = [x for x in sys.argv[1:] if x != "--force"]
-    force = "--force" in sys.argv[1:]
+    a = sys.argv[1:]
     if not a:
         raise SystemExit(__doc__)
     cmd = a[0]
@@ -511,7 +898,7 @@ def main():
         if not report_check(errors, warnings, plan):
             raise SystemExit(1)
     elif cmd == "apply" and len(a) >= 4:
-        apply(a[1], a[2], a[3:], force)
+        apply(a[1], a[2], a[3:])
     else:
         raise SystemExit(__doc__)
 
