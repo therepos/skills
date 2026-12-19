@@ -1,6 +1,6 @@
 # ia-record — maintainers' notes
 
-Current: **ia-record v1.1**.
+Current: **ia-record v1.2**.
 
 - What it does: Write results into a copy of the team's workpaper, with a log of every cell.
 - Agent: IA Analyst.

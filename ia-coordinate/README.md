@@ -1,6 +1,6 @@
 # ia-coordinate — maintainers' notes
 
-Current: **ia-coordinate v1.2**.
+Current: **ia-coordinate v1.3**.
 
 - What it does: Split a job across chats, write their prompts, keep the state, consolidate from the Log.
 - Agent: IA Planner.
