@@ -24,10 +24,10 @@ ia-template
 | `IA Analyst` | Gathers evidence, tests, analyses, records results in a copy of the workpaper, drafts findings and replies. | `agent/analyst.txt` | ia-extract, ia-test, ia-analyse, ia-evaluate, ia-record, ia-report, ia-followup, ia-respond |
 | `IA Reviewer` | Reviews workpapers. Tries to prove the work wrong. | `agent/reviewer.txt` | ia-review, ia-verify, ia-crosscheck |
 
-Descriptions for the agent screen. Each starts with the model to pick in the chat, because the description is shown whenever the agent is opened. The Planner needs GPT-6.2 Sol. The analyst and the reviewer must be on different models. Which way round is better is not yet proven:
-- IA Planner: `Use GPT-6.2 Sol. Builds and updates the internal audit work programme, and coordinates a job worked through several chats.`
-- IA Analyst: `Use GPT-6.2 Sol. Extracts facts from audit evidence, tests and analyses it, and drafts findings with the source stated for every claim.`
-- IA Reviewer: `Use Opus 5.5. Give it a piece of work and its sources, and it tries to prove the work wrong before the client or the reviewer does.`
+Descriptions for the agent screen. Each starts with the model to pick in the chat, because the description is shown whenever the agent is opened. The Planner needs GPT. The analyst and the reviewer must be on different models. Which way round is better is not yet proven:
+- IA Planner: `Use GPT. Builds and updates the internal audit work programme, and coordinates a job worked through several chats.`
+- IA Analyst: `Use GPT. Extracts facts from audit evidence, tests and analyses it, and drafts findings with the source stated for every claim.`
+- IA Reviewer: `Use Opus. Give it a piece of work and its sources, and it tries to prove the work wrong before the client or the reviewer does.`
 
 ## Set up an agent
 
@@ -43,7 +43,7 @@ In the chat, choose a named model each time. Use one model for the analyst and a
 
 ## What Copilot can and cannot do
 
-Tested in Copilot Chat, in a bare Agent Builder agent and in IA Analyst on 18 December 2026.
+Tested in Copilot Chat, in a bare Agent Builder agent and in IA Analyst on 18 December 2026, with GPT-6.2 Sol and Opus 5.5. This table is the only place that names versions. Everywhere else, "GPT" and "Opus" mean the most capable model of that family the chat offers. When a new version arrives, run the short tests again and update the date and versions here.
 
 | Capability | Result | What the agents do about it |
 |---|---|---|
