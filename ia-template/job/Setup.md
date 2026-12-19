@@ -15,7 +15,7 @@ Agent Builder has no copy option, so the same three agents are used for every jo
 3. When the job closes, remove the folder from Knowledge.
 4. If two jobs are open at once, add both folders and start each request with the name of the job.
 5. Outlook, Teams and web search can stay on. The agent may then draw on another job's files or emails, so check the source it names on each answer. For online research on a client matter, leave the client's name out of the question.
-6. In the chat, choose a named model. Use one model for the analyst and the other for the reviewer. The Planner needs GPT-6.2 Sol.
+6. In the chat, choose a named model. Use one model for the analyst and the other for the reviewer. The Planner needs GPT. Where the list offers more than one model of a family, pick the most capable one.
 
 The usual flow: ask the agent to find the file, paste the link of the file it names, and it reads the file in full.
 

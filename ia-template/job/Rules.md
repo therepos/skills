@@ -54,13 +54,13 @@ Add to this list as decisions are made. Latest first.
 
 | Chat | Agent | Model to pick in the chat | Block | Prefix |
 |---|---|---|---|---|
-| Planner | IA Planner | GPT-6.2 Sol | plan, decisions, re-checks | P |
-| Analyst 1 | IA Analyst | GPT-6.2 Sol | [tabs or tests] | A1 |
-| Analyst 2 | IA Analyst | GPT-6.2 Sol | [tabs or tests] | A2 |
-| Reviewer: [subject] | IA Reviewer | Opus 5.5 | [one check] | R1 |
+| Planner | IA Planner | GPT | plan, decisions, re-checks | P |
+| Analyst 1 | IA Analyst | GPT | [tabs or tests] | A1 |
+| Analyst 2 | IA Analyst | GPT | [tabs or tests] | A2 |
+| Reviewer: [subject] | IA Reviewer | Opus | [one check] | R1 |
 
-Pick the named model in the chat before the first message. Never Auto. Change this table if the job uses other models, and keep three things true:
-- The planner, and any chat that runs a script, is on the model that runs scripts as shipped (GPT-6.2 Sol when tested on 18 December 2026).
+"GPT" and "Opus" mean the most capable model of that family the chat offers. Pick it by name in the chat before the first message. Never Auto. Change this table if the job uses other models, and keep three things true:
+- The planner, and any chat that runs a script, is on the family that runs scripts as shipped: GPT, when last tested. The versions tested and the date are in the README of `ia-template`.
 - A reviewer chat is on a different model from the chat whose work it checks.
 - A chat stays on one model from start to end. To change model, start a new chat.
 
